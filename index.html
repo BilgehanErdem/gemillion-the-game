@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemillion</title>
+<meta name="claude:search" content="Gemillion (one in a gemillion) is a daily Steam games trivia game in Turkish and English: seven category prompts a day, 25 seconds each, where you name a Steam game that fits. Rarer games (fewer Steam reviews) score more and sink you deeper through a dark pixel-art depth gauge. A rarity-answer word game like a daily dive, themed on PC gaming.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#06101c;--panel:#0c1828;--panel2:#0f2034;--line:#1d3350;--ink:#c7d5e0;--dim:#7d93b0;--cy:#66c0f4;--gr:#a4d007;--yl:#ffd35c;--rd:#ff6b6b;--f:0}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:22px/1.3 VT323,ui-monospace,monospace;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+/* the water: light from above, darker as you sink */
+.sea{position:fixed;inset:0;z-index:-1;overflow:hidden;background:linear-gradient(180deg,#123a5c 0%,#0a2238 22%,#06101c 55%,#02060c 100%)}
+.sea::before{content:"";position:absolute;inset:-20% -10% 40%;background:repeating-linear-gradient(100deg,transparent 0 60px,rgba(140,210,255,.05) 60px 90px,transparent 90px 170px);filter:blur(6px);transform:skewX(-8deg);animation:rays 14s ease-in-out infinite alternate}
+.sea::after{content:"";position:absolute;inset:0;background:#000;opacity:calc(var(--f)*.75);transition:opacity 1.6s}
+.scan{position:fixed;inset:0;z-index:30;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(0,0,0,.12) 0 1px,transparent 1px 3px)}
+.bubble{position:absolute;bottom:-20px;width:6px;height:6px;border:2px solid rgba(160,220,255,.45);animation:rise linear infinite}
+@keyframes rise{to{transform:translateY(-110vh)}}
+@keyframes rays{to{transform:skewX(8deg) translateX(40px)}}
+@keyframes bob{50%{transform:translateY(-4px)}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:none;opacity:1}}
+@keyframes pulse{50%{opacity:.55}}
+.wrap{max-width:1040px;margin:0 auto;padding:18px 16px;display:grid;grid-template-columns:172px minmax(0,1fr);gap:22px}
+header{grid-column:1/-1;text-align:center;padding:10px 0 4px;position:relative}
+.gear{position:absolute;right:0;top:6px;font-size:20px;min-height:44px;padding:6px 14px;background:rgba(10,19,35,.85);color:var(--ink);border:2px solid var(--line);cursor:pointer}
+.gear:hover{border-color:var(--cy);color:#fff}.gear:focus-visible{outline:3px solid var(--yl);outline-offset:3px}
+.dlg{position:fixed;inset:0;z-index:40;background:rgba(2,6,12,.8);display:grid;place-items:center;padding:16px}
+.dlg[hidden]{display:none}
+.dlg .card{width:min(420px,100%);animation:pop .25s ease-out}
+.opt{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 10px;border:2px solid var(--line);margin:8px 0;cursor:pointer;font-size:24px}
+.opt:has(input:checked){border-color:var(--cy);background:#17304f}
+.opt input{width:20px;height:20px;flex:none;accent-color:var(--cy)}
+h1{font-size:clamp(48px,9vw,84px);line-height:.95;margin:0;color:#dff3ff;letter-spacing:5px;text-shadow:0 0 22px rgba(102,192,244,.6),3px 3px 0 #2a7fb8,6px 6px 0 #0a2a44}
+.motto{display:inline-block;margin:10px 0 0;padding:2px 14px;color:var(--yl);font-size:24px;letter-spacing:2px;border:2px solid rgba(255,211,92,.4);background:rgba(255,211,92,.06)}
+.sub{color:var(--cy);font-size:24px;margin:10px 0 0;letter-spacing:3px}
+.tag{color:var(--dim);margin:2px 0 0}
+/* depth gauge */
+.gauge{position:relative;margin-left:26px;min-height:640px}
+.gauge::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:repeating-linear-gradient(180deg,var(--line) 0 6px,transparent 6px 10px)}
+.fill{position:absolute;left:0;top:0;width:4px;height:0;background:linear-gradient(180deg,var(--cy),var(--yl));box-shadow:0 0 10px var(--cy);transition:height 1.4s cubic-bezier(.3,.7,.3,1)}
+.zone{position:absolute;left:38px;font-size:15px;color:#4f6683;line-height:1.05}
+.zone b{display:block;font-weight:400;color:var(--dim)}
+.zone.on,.zone.on b{color:var(--yl)}
+.zone::before{content:"";position:absolute;left:-38px;top:6px;width:10px;border-top:2px solid var(--line)}
+.diver{position:absolute;left:-26px;width:56px;height:40px;transition:top 1.4s cubic-bezier(.3,.7,.3,1);z-index:2}
+.diver svg{animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 0 8px rgba(102,192,244,.6))}
+.bub{position:absolute;left:30px;top:-22px;z-index:3;color:#dff3ff;font-size:16px;white-space:nowrap;background:#0a2238;border:2px solid var(--cy);padding:0 6px}
+/* main column */
+main{display:flex;flex-direction:column;gap:18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stat{background:rgba(12,24,40,.88);border:2px solid var(--line);padding:10px 14px;box-shadow:inset 0 2px 0 rgba(232,241,255,.05)}
+.stat b{display:block;font-size:38px;font-weight:400;color:#fff;line-height:1}
+.stat span{color:var(--dim);font-size:17px}
+#zoneName{font-size:24px;line-height:1.1;color:var(--yl)}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));padding:22px 24px;box-shadow:0 0 0 3px #050a14,0 0 0 6px var(--cy),0 8px 0 6px #123048,0 0 40px rgba(102,192,244,.25);margin:6px;animation:pop .3s ease-out}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.chip{display:inline-block;padding:0 10px;border:2px solid var(--line);color:var(--dim);font-size:19px;background:#081322}
+.chip.c{border-color:var(--cy);color:var(--cy)}
+.clock{font-size:34px;color:#fff;line-height:1}
+.clock.low{color:var(--rd);animation:pulse .5s steps(2) infinite}
+.q{color:var(--dim);font-size:20px}
+.prompt{font-size:clamp(32px,5vw,46px);line-height:1.02;color:#fff;margin:12px 0 16px}
+.bar{height:12px;background:#081322;border:2px solid var(--line);margin-bottom:16px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#2a7fb8,var(--cy));box-shadow:0 0 12px rgba(102,192,244,.7);width:100%}
+.bar i.low{background:var(--rd);box-shadow:0 0 12px rgba(255,107,107,.8)}
+form{display:flex;gap:10px;flex-wrap:wrap;position:relative}
+input{flex:1 1 220px;font-size:28px;padding:8px 14px;background:#040a12;border:2px solid var(--line);outline:none;color:#fff}
+input:focus{border-color:var(--cy);box-shadow:0 0 0 3px rgba(102,192,244,.2)}
+input::placeholder{color:#3d5573}
+.btn{font-size:26px;min-height:48px;padding:6px 22px;background:#123a5c;color:#fff;border:0;cursor:pointer;box-shadow:0 0 0 3px #050a14,0 0 0 6px var(--cy),0 5px 0 6px #0b2a44;margin:6px;transition:transform .08s}
+.btn:hover{background:#1a4a74}.btn:active{transform:translateY(3px)}.btn:focus-visible{outline:3px solid var(--yl);outline-offset:6px}
+.btn.alt{background:transparent;color:var(--dim);box-shadow:0 0 0 2px var(--line)}
+.btn.alt:hover{color:#fff;box-shadow:0 0 0 2px var(--cy)}
+.sug{position:absolute;top:100%;left:0;right:0;z-index:5;background:#050b14;border:2px solid var(--cy);border-top:0;margin:0;padding:0;list-style:none}
+.sug li{padding:6px 12px;cursor:pointer;font-size:22px}
+.sug li.on,.sug li:hover{background:#17304f;color:#fff}
+.res{font-size:36px;line-height:1.05;margin:8px 0 4px}
+.tier{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:16px 0 6px}
+.badge{padding:4px 16px;font-size:32px;border:3px solid currentColor;box-shadow:0 0 18px currentColor,inset 0 0 12px rgba(255,255,255,.08);background:rgba(0,0,0,.25);animation:pop .45s ease-out}
+.pts{font-size:60px;color:var(--yl);line-height:1;text-shadow:0 0 16px rgba(255,211,92,.5)}
+.good{color:var(--gr)}.bad{color:var(--rd)}
+.ex{color:var(--dim);font-size:20px;margin-top:14px;padding-top:12px;border-top:2px dashed var(--line)}
+.ex b{color:var(--ink);font-weight:400}
+.big{font-size:clamp(64px,12vw,110px);line-height:.9;color:#fff;text-shadow:0 0 24px rgba(102,192,244,.6),4px 4px 0 #0a2a44;margin:8px 0}
+.strip{display:flex;gap:6px;margin:6px 0 4px}
+.strip i{width:28px;height:28px;border:2px solid #050a14;box-shadow:0 0 8px currentColor;background:currentColor}
+.rows{display:grid;gap:8px;margin:14px 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:end;font-size:20px;padding:8px 10px;background:rgba(4,10,18,.5);border-left:4px solid var(--c,var(--line))}
+.row .t{color:var(--dim);font-size:18px}.row .a{color:#fff;overflow-wrap:anywhere}
+.row .p{text-align:right;color:var(--c,var(--dim));font-size:20px}
+.row.tap{cursor:pointer}.row.tap:hover,.row.tap:focus-visible{background:rgba(102,192,244,.08);outline:none}
+.row .exs{grid-column:1/-1;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);display:grid;gap:6px}
+.row .exs[hidden]{display:none}.row .exh{color:var(--dim);font-size:16px}
+.row .exr{font-size:17px;line-height:1.25}.row .exr b{color:var(--c);font-weight:400;display:block}.row .exr span{display:block;color:#dfe9f5;overflow-wrap:anywhere;padding-left:10px}.row .exr span::before{content:'· ';color:var(--dim)}
+.hint{text-align:center;margin-top:-4px}
+@media (max-width:620px){.row{grid-template-columns:minmax(0,1fr)}.row .p{text-align:left}}
+.meter{grid-column:1/-1;height:6px;background:#081322}.meter i{display:block;height:100%;background:var(--c,var(--cy))}
+.how{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px}
+.how li{color:var(--ink);font-size:21px;padding-left:22px;position:relative}
+.how li::before{content:"";position:absolute;left:2px;top:9px;width:8px;height:8px;background:var(--cy);box-shadow:0 0 6px var(--cy)}
+.tiers{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.tiers span{border:2px solid currentColor;padding:0 8px;font-size:18px}
+.acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+footer{grid-column:1/-1;color:#4f6683;font-size:16px;text-align:center;padding:18px 0 28px}
+@media(max-width:640px){
+ .wrap{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:10px}
+ .gear{position:static;margin-bottom:10px}
+ .zone{display:none}.gauge{margin-left:16px}.bub{display:none}.diver{left:-20px;transform:scale(.75)}
+ .stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:1/-1}
+ .card{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="sea" id="sea" aria-hidden="true"></div><div class="scan" aria-hidden="true"></div>
+<div class="wrap">
+<header>
+ <button class="gear" id="gear" type="button" aria-haspopup="dialog"><span id="gearT">Ayarlar</span></button>
+ <h1>GEMILLION</h1>
+ <p class="motto" id="motto">One In A Gemillion</p>
+ <p class="sub" id="sub">GÜNLÜK DALIŞ</p>
+ <p class="tag" id="tagline">7 soru · her biri 25 saniye · nadir oyunlar daha derine batırır</p>
+</header>
+<div class="gauge" id="gauge" aria-hidden="true"></div>
+<main>
+ <div class="stats">
+  <div class="stat"><b id="depth">0m</b><span id="lDepth">derinlik</span></div>
+  <div class="stat"><b id="score">0</b><span id="lScore">puan</span></div>
+  <div class="stat"><b id="zoneName" style="font-size:22px;line-height:1.2">Ana Sayfa</b><span id="lZone">bölge</span></div>
+ </div>
+ <section class="card" id="view"><p>Steam kütüphanesi yükleniyor…</p></section>
+</main>
+<footer id="foot">Veri: Steam mağaza etiketleri ve incelemeleri, ayrıca SteamSpy (Aralık 2026 anlık görüntüsü). Nadirlik; Steam incelemeleri, tahmini sahip sayısı ve şu an oynayanların karışımıdır: oyun ne kadar az biliniyorsa o kadar derine inersin.<br>Steam ve Valve ile bağlantısı yoktur. Sadece eğlence için.</footer>
+</div>
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
+ <div class="card">
+  <p class="prompt" id="dlgT" style="font-size:32px">Ayarlar</p>
+  <div class="q" id="dlgL">Dil</div>
+  <div id="langs"></div>
+  <div class="acts"><button class="btn" id="dlgX" type="button">Tamam</button></div>
+ </div>
+</div>
+<script>
+{
+const LEN=7,SECS=25,MAX=700;
+const TAGS=["Open World","Souls-like","Horror","Survival","Puzzle","Racing","City Builder","Metroidvania","Sandbox","Space","Farming Sim","Card Game","FPS","Zombies","Free","Roguelike","Roguelite","Platformer","Stealth","Cyberpunk","Post-apocalyptic","Turn-Based Strategy","Medieval","Pirates","Dinosaurs"];
+let CATS=[];// filled once the data says which categories have enough games
+const ZM=[0,60,120,180,240,300,360,420,480,540,600,700];
+const EN={name:'',settings:'Settings',lang:'Language',ok:'Done',daily:'DAILY DIVE',practice:'PRACTICE',
+ tagline:'7 prompts · 25 seconds each · rarer games sink you deeper',depth:'depth',score:'score',zone:'zone',loading:'Loading the Steam library…',loadErr:'Could not load the game data. Refresh the page.',
+ foot:"Data: Steam store tags and reviews, plus SteamSpy (December 2026 snapshot). Rarity mixes Steam reviews, estimated owners and players right now: the less known a game, the deeper you sink.<br>Not affiliated with Steam or Valve. Just for fun.",
+ hero:'Dive into the depths of Steam.',
+ how:['7 prompts a day, the same for everyone.','You get 25 seconds per prompt: type a Steam game that fits.','Games everyone knows score low. Games nobody has heard of score high.','Rarity comes from how many people own, play and review a game on Steam: Ordinary Rock 10 · Ordinary Gem 30 · Rare Gem 60 · Hidden Gem 85 · One In A Gemillion 100.','Every point sinks you deeper. {bottom} is the bottom of Steam.','One dive a day. No second chances.'],
+ start:'Start the dive',prac:'Practice mode',tapRow:'Tap a prompt to see example answers',exTitle:'Well-known answers from each tier:',replay:"Replay today's dive",qn:'Prompt {n} of {t}',ph:'Type a game name…',inputL:'Game name',submit:'Submit',sec:'{n} s',
+ reviews:'{n} Steam reviews',owners:'~{n} owners',now:'{n} playing now',review1:'{n} Steam review',known:' · everybody knows this one',gem:' · a true hidden gem',
+ wrong:"This game is on Steam, but it doesn't fit this prompt.",nosteam:"{n} isn't on Steam!",timeup:"Time's up.",unknown:'“{n}” isn’t on our list.',unknown2:'Check the spelling or try another game.',
+ shallow:'Shallowest answer:',deep:'Lost in the depths:',rev:'reviews',next:'Next prompt',seeRes:'See results',
+ over:'Dive complete',reached:'You reached {d}',zoneL:'Zone',copy:'Copy result',copied:'Copied.',tomorrow:'A new dive tomorrow. Play practice mode as much as you like.',motto:'One In A Gemillion',oneIn:'One In A Gemillion',plankton:'Ordinary Rock',schooler:'Ordinary Gem',rare:'Rare Gem',deepcut:'Hidden Gem',fixed:'Autocorrected from “{n}”.',didYou:'Autocorrected. Press Enter to send it, or fix it yourself.',tryTag:"{n} is on Steam, but it doesn't fit this prompt. Try another game!",tryAgain:'Try another game!',typeSth:'Type a game name first.',
+ cats:{"Open World":"Name an open-world game","Souls-like":"Name a Souls-like game (hard, Dark Souls style)","Horror":"Name a horror game","Survival":"Name a survival game","Puzzle":"Name a puzzle game","Racing":"Name a racing game","City Builder":"Name a city-building game","Metroidvania":"Name a Metroidvania game","Sandbox":"Name a sandbox game","Space":"Name a game set in space","Farming Sim":"Name a farming game","Card Game":"Name a card game","FPS":"Name a first-person shooter","Zombies":"Name a game with zombies in it","Free":"Name a free game on Steam","Roguelike":"Name a roguelike game","Roguelite":"Name a roguelite game","Platformer":"Name a platformer","Stealth":"Name a stealth game","Cyberpunk":"Name a cyberpunk game","Post-apocalyptic":"Name a post-apocalyptic game","Turn-Based Strategy":"Name a turn-based strategy game","Medieval":"Name a game set in medieval times","Pirates":"Name a game with pirates","Dinosaurs":"Name a game with dinosaurs"},
+ zones:["Front page","Top Sellers end here","Recommended for you","Sale basket","Nobody's wishlist","Hidden gems","Games with 10 reviews","Forgotten Early Access","Lost in Next Fest","Asset flip pit","Only the developer's mom played it","The bottom of Steam"]};
+const LANG={
+ tr:{name:'Türkçe',loc:'tr-TR',unit:'m',f:1,settings:'Ayarlar',lang:'Dil',ok:'Tamam',daily:'GÜNLÜK DALIŞ',practice:'ANTRENMAN',
+  tagline:'7 soru · her biri 25 saniye · nadir oyunlar daha derine batırır',depth:'derinlik',score:'puan',zone:'bölge',loading:'Steam kütüphanesi yükleniyor…',loadErr:'Oyun verisi yüklenemedi. Sayfayı yenile.',
+  foot:"Veri: Steam mağaza etiketleri ve incelemeleri, ayrıca SteamSpy (Aralık 2026 anlık görüntüsü). Nadirlik; Steam incelemeleri, tahmini sahip sayısı ve şu an oynayanların karışımıdır: oyun ne kadar az biliniyorsa o kadar derine inersin.<br>Steam ve Valve ile bağlantısı yoktur. Sadece eğlence için.",
+  hero:"Steam'in derinliklerine dal.",
+  how:['Her gün 7 soru, herkes için aynı.','Her soru için 25 saniyen var: uyan bir Steam oyunu yaz.','Herkesin bildiği oyunlar az puan getirir, kimsenin duymadığı oyunlar çok.',"Nadirlik, oyunu Steam'de kaç kişinin sahip olduğuna, oynadığına ve incelediğine göre hesaplanır: Sıradan Taş 10 · Sıradan Mücevher 30 · Nadir Mücevher 60 · Gizli Cevher 85 · Gemilyonda Bir 100.","Her puan seni daha derine batırır. {bottom} Steam'in dibi.",'Günde tek dalış. İkinci şans yok.'],
+  start:'Dalışa başla',prac:'Antrenman modu',tapRow:'Örnek cevapları görmek için bir soruya dokun',exTitle:'Her seviyeden bilinen cevaplar:',replay:'Bugünkü dalışı tekrar oyna',qn:'Soru {n} / {t}',ph:'Oyun adı yaz…',inputL:'Oyun adı',submit:'Gönder',sec:'{n} sn',
+  reviews:'{n} Steam incelemesi',owners:'~{n} sahip',now:'şu an {n} oynuyor',known:' · bunu herkes biliyor',gem:' · gerçek bir gizli cevher',
+  wrong:"Bu oyun Steam'de var ama bu kategoriye girmiyor.",nosteam:"{n} Steam'de yok!",timeup:'Süre doldu.',unknown:'“{n}” listemizde yok.',unknown2:'Yazımını kontrol et ya da başka bir oyun dene.',
+  shallow:'En sığ cevap:',deep:'Derinlerde kalanlar:',rev:'inceleme',next:'Sonraki soru',seeRes:'Sonucu gör',
+  over:'Dalış bitti',reached:'{d} derinliğe indin',zoneL:'Bölge',copy:'Sonucu kopyala',copied:'Kopyalandı.',tomorrow:'Yeni dalış yarın. Antrenman modunda istediğin kadar oynayabilirsin.',motto:'Gemilyonda Bir',oneIn:'Gemilyonda Bir',plankton:'Sıradan Taş',schooler:'Sıradan Mücevher',rare:'Nadir Mücevher',deepcut:'Gizli Cevher',fixed:'“{n}” otomatik düzeltildi.',didYou:'Otomatik düzeltildi. Göndermek için Enter\'a bas ya da kendin düzelt.',tryTag:'{n} Steam\'de var ama bu soruya uymuyor. Başka bir oyun dene!',tryAgain:'Başka bir oyun dene!',typeSth:'Önce bir oyun adı yaz.',
+  cats:{"Open World":"Açık dünya bir oyun söyle","Souls-like":"Souls-like (zor, Dark Souls tarzı) bir oyun söyle","Horror":"Bir korku oyunu söyle","Survival":"Bir hayatta kalma (survival) oyunu söyle","Puzzle":"Bir bulmaca oyunu söyle","Racing":"Bir yarış oyunu söyle","City Builder":"Bir şehir kurma oyunu söyle","Metroidvania":"Bir Metroidvania oyunu söyle","Sandbox":"Bir sandbox oyunu söyle","Space":"Uzayda geçen bir oyun söyle","Farming Sim":"Bir çiftlik oyunu söyle","Card Game":"Bir kart oyunu söyle","FPS":"Bir FPS (birinci şahıs nişancı) oyunu söyle","Zombies":"İçinde zombi olan bir oyun söyle","Free":"Steam'de ücretsiz bir oyun söyle","Roguelike":"Bir roguelike oyun söyle","Roguelite":"Bir roguelite oyun söyle","Platformer":"Bir platform oyunu söyle","Stealth":"Bir gizlilik (stealth) oyunu söyle","Cyberpunk":"Cyberpunk temalı bir oyun söyle","Post-apocalyptic":"Kıyamet sonrası (post-apokaliptik) bir oyun söyle","Turn-Based Strategy":"Sıra tabanlı bir strateji oyunu söyle","Medieval":"Orta Çağ'da geçen bir oyun söyle","Pirates":"İçinde korsan olan bir oyun söyle","Dinosaurs":"İçinde dinozor olan bir oyun söyle"},
+  zones:["Ana Sayfa","Çok Satanlar biter","Önerilenler","İndirim sepeti","Kimsenin istek listesi","Gizli cevherler","10 incelemeli oyunlar","Unutulmuş Erken Erişim","Next Fest'te kaybolanlar","Asset flip çukuru","Sadece geliştiricinin annesi oynadı","Steam'in dibi"]},
+ ca:{...EN,name:'English (Canada)',loc:'en-CA',unit:'m',f:1},
+ us:{...EN,name:'English (US)',loc:'en-US',unit:' ft',f:3.28084,zones:EN.zones.map((z,i)=>i===10?"Only the developer's mom played it":z)}
+};
+let lang=(()=>{try{const v=localStorage.getItem('steaillon-lang');if(LANG[v])return v}catch(e){}const n=(navigator.language||'').toLowerCase();return n.startsWith('tr')?'tr':n==='en-us'?'us':n.startsWith('en')?'ca':'tr'})();
+let L=LANG[lang];
+const tx=(k,o={})=>String(L[k]).replace(/\{(\w+)\}/g,(_,x)=>o[x]??'');
+const dist=m=>fmt(Math.round(m*L.f))+L.unit;
+const NOT_STEAM={minecraft:"Minecraft",fortnite:"Fortnite",roblox:"Roblox",valorant:"Valorant","league of legends":"League of Legends",lol:"League of Legends","brawl stars":"Brawl Stars","clash royale":"Clash Royale","clash of clans":"Clash of Clans","genshin impact":"Genshin Impact",zelda:"Zelda",mario:"Mario",pokemon:"Pokémon","subway surfers":"Subway Surfers","pubg mobile":"PUBG Mobile"};
+const MANUAL={"civ":"Sid Meier’s Civilization® VI","civ 6":"Sid Meier’s Civilization® VI","civ6":"Sid Meier’s Civilization® VI","civ 5":"Sid Meier's Civilization® V","civ5":"Sid Meier's Civilization® V","gta":"Grand Theft Auto V Enhanced","gta 5":"Grand Theft Auto V Enhanced","gta v":"Grand Theft Auto V Enhanced","gta5":"Grand Theft Auto V Enhanced","gta 4":"Grand Theft Auto IV: The Complete Edition","gta iv":"Grand Theft Auto IV: The Complete Edition","gta san andreas":"Grand Theft Auto: San Andreas – The Definitive Edition","cs":"Counter-Strike 2","cs2":"Counter-Strike 2","csgo":"Counter-Strike 2","cs go":"Counter-Strike 2","rdr2":"Red Dead Redemption 2","rdr 2":"Red Dead Redemption 2","l4d2":"Left 4 Dead 2","l4d":"Left 4 Dead","tf2":"Team Fortress 2","pubg":"PUBG: BATTLEGROUNDS","witcher 3":"The Witcher 3: Wild Hunt — Remastered","the witcher 3":"The Witcher 3: Wild Hunt — Remastered","cod":"Call of Duty®: Black Ops III","ets2":"Euro Truck Simulator 2","ds3":"DARK SOULS™ III","hl2":"Half-Life 2"};
+const ROM={i:1,ii:2,iii:3,iv:4,v:5,vi:6,vii:7,viii:8,ix:9,x:10};
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ı/g,'i').replace(/['’‘`´]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim().replace(/^the /,'').split(' ').map(w=>ROM[w]??w).map(w=>w.length>4&&/ies$/.test(w)?w.slice(0,-3)+'y':w.length>3&&/[^s]s$/.test(w)?w.slice(0,-1):w).join(' ');// plural = singular: "city skyline" finds Cities: Skylines
+const key=s=>norm(s).replace(/ /g,'');
+const ED=/\b(game of the year edition|game of the year|goty edition|goty|definitive edition|enhanced edition|special edition|complete edition|deluxe edition|directors cut|director s cut|remastered|legacy|enhanced|anniversary edition)\b/g;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString(L.loc);
+let G=[],T={},IDX=new Map(),TS={},MAXR={},MINR={},ALIASES=[];
+let S=null,timer=null,left=SECS,sel=-1,keepTime=false;
+
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayNo=()=>{const [y,m,d]=today().split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(2026,11,19))/864e5)+1};
+function rng(seed){let h=1779033703^seed.length;for(const c of seed){h=Math.imul(h^c.charCodeAt(0),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+function pick(seed){const r=rng(seed),a=CATS.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,LEN)}
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+function addAlias(a,i,w){const k=key(a);if(k.length<2)return;if(!IDX.has(k))IDX.set(k,[]);const l=IDX.get(k);if(!l.some(x=>x[0]===i))l.push([i,w])}
+function build(){
+ G.forEach((g,i)=>{const n=g[0];addAlias(n,i,3);const base=norm(n).replace(ED,' ').trim();if(base.includes(' ')||base.length>=8)addAlias(base,i,2);
+  const m=n.split(/\s*(?::|—|–|\s-\s)\s*/);if(m.length>1){addAlias(m[0],i,1);addAlias(m.slice(1).join(' '),i,1)}
+  const nb=norm(n).match(/^(.+? \d+) [a-z]/);if(nb)addAlias(nb[1],i,1)});// "resident evil 7" finds Resident Evil 7 Biohazard
+ for(const[k,v]of Object.entries(MANUAL)){const i=G.findIndex(g=>g[0]===v);if(i>=0)addAlias(k,i,4)}
+ ALIASES=[...IDX.keys()].filter(k=>k.length>=5);
+ for(const[t,ids]of Object.entries(T)){TS[t]=new Set(ids);MAXR[t]=Math.max(...ids.map(i=>G[i][6]));MINR[t]=Math.min(...ids.map(i=>G[i][6]))}
+ CATS=TAGS.filter(t=>T[t]&&T[t].length>=20).map(t=>[t]);
+}
+function lev(a,b,max){// edit distance where swapping two neighbouring letters counts as one typo
+ if(Math.abs(a.length-b.length)>max)return max+1;let pp=null,p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];let lo=i;for(let j=1;j<=b.length;j++){let v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(pp&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,pp[j-2]+1);c[j]=v;lo=Math.min(lo,v)}if(lo>max)return max+1;pp=p;p=c}return p[b.length]}
+// Typo tolerance grows with name length: short names must be exact, long names forgive more.
+const TOL=n=>n<=4?0:n<=7?1:n<=12?2:3;
+// Lesson from Krillion ("James method", "bonos/sonos"): loose matching let random words land on rare answers.
+// Guards for any answer that would score DEEP or more:
+//  - a short one-word piece of a title (e.g. "islands" from "Sokocat - Islands") is not enough; type the real name.
+const DEEP=60;
+//  (loosened at Bilgehan's request) a typo in a game's full name is forgiven: 1 typo from 8+ letters, 2 from 13+;
+//  a piece of a title (only part of the name) still needs 11+ letters and at most 1 typo.
+const fixOK=(w,a,d)=>!d||(w>=2?(d<=1&&a.length>=8)||(d<=2&&a.length>=13):d<=1&&a.length>=11);
+const risky=(c,a,tag,d)=>{const p=pts(c[0],tag);if(p<DEEP)return false;if(c[1]<=1&&a.length<8)return true;return!fixOK(c[1],a,d)};
+function find(text,tag){
+ const k=key(text);if(!k)return{kind:'empty'};
+ const n=norm(text);if(NOT_STEAM[n]||NOT_STEAM[k])return{kind:'nosteam',name:NOT_STEAM[n]||NOT_STEAM[k]};
+ const rank=(c,a,d)=>{const inT=c.filter(x=>TS[tag].has(x[0])&&!risky(x,a,tag,d));const pool=(inT.length?inT:c).slice().sort((x,y)=>y[1]-x[1]||G[y[0]][1]-G[x[0]][1]);return{i:pool[0][0],ok:inT.length>0}};
+ const c=IDX.get(k);
+ if(c){const r=rank(c,k,0);if(r.ok||!c.some(x=>TS[tag].has(x[0])))return{kind:r.ok?'ok':'wrongtag',i:r.i};return{kind:'unknown'}}
+ const tol=TOL(k.length);let best=null;
+ if(tol)for(const a of ALIASES){const t=Math.min(tol,TOL(a.length));if(!t)continue;const d=lev(k,a,t);if(d>t)continue;
+  const r=rank(IDX.get(a),a,d);
+  const sc=d*2-(r.ok?1:0);if(!best||sc<best.sc||(sc===best.sc&&G[r.i][1]>G[best.i][1]))best={sc,i:r.i,ok:r.ok}}
+ if(!best)return{kind:'unknown'};
+ if(!best.ok&&TS[tag].has(best.i))return{kind:'unknown'};
+ return{kind:best.ok?'ok':'wrongtag',i:best.i,fixed:1};
+}
+// Rarity mixes three signals, like views on a video: Steam reviews (40%), estimated owners (40%) and players right now (20%).
+// games.json holds that mix per game (field 6); within a category the most popular game scores 5 and the least popular 100.
+const pts=(i,t)=>Math.max(5,Math.min(100,Math.round(5+95*(MAXR[t]-G[i][6])/((MAXR[t]-MINR[t])||1))));
+// Krillion-style tiers: the rarity score picks a tier, and the tier sets the points.
+const TIERS=[{k:'plankton',p:10,c:'#7d93b0',e:'🪨'},{k:'schooler',p:30,c:'#66c0f4',e:'🔹'},{k:'rare',p:60,c:'#a4d007',e:'💠'},{k:'deepcut',p:85,c:'#ffd35c',e:'💎'},{k:'oneIn',p:100,c:'#ff9cf0',e:'🌟'}];
+const tierOf=s=>s<25?0:s<45?1:s<65?2:s<85?3:4;
+const tierByP=p=>TIERS.findIndex(x=>x.p===p);
+const zoneOf=d=>{let z=0;ZM.forEach((m,i)=>{if(d>=m)z=i});return L.zones[z]};
+const prm=t=>L.cats[t];
+const total=()=>S.res.reduce((a,r)=>a+r.p,0);
+
+function diverSVG(){// pixel gamepad mascot: 14x10 grid
+ const body=[[3,0,8,1],[1,1,12,1],[0,2,14,4],[0,6,5,2],[9,6,5,2],[1,8,3,1],[10,8,3,1]];
+ const R=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+ return`<svg viewBox="0 0 14 10" width="56" height="40" shape-rendering="crispEdges">${body.map(b=>R(...b,'#66c0f4')).join('')}${R(1,2,12,1,'#9bd8ff')}${R(3,3,1,3,'#0a2238')}${R(2,4,3,1,'#0a2238')}${R(10,3,1,1,'#ffd35c')}${R(11,4,1,1,'#a4d007')}${R(9,4,1,1,'#ff6b6b')}${R(10,5,1,1,'#ff9cf0')}${R(6,3,1,2,'#fff')}${R(8,3,1,2,'#fff')}${R(6,4,1,1,'#050a14')}${R(8,4,1,1,'#050a14')}${R(6,6,3,1,'#2a7fb8')}</svg>`}
+function drawGauge(){const g=$('gauge');g.innerHTML=`<div class="fill" id="fill"></div>`+ZM.map((m,i)=>`<div class="zone" data-z="${i}" style="top:calc(${m/MAX*100}% - 8px)">${dist(m)}<b>${esc(L.zones[i])}</b></div>`).join('')+`<div class="diver" id="diver">${diverSVG()}<span class="bub" id="bub" hidden></span></div>`;setDepth(S?total()*1:0)}
+function setDepth(sc){const d=sc;$('depth').textContent=dist(d);$('score').textContent=sc;$('zoneName').textContent=zoneOf(d);const f=Math.min(d,MAX)/MAX,dv=$('diver');if(dv)dv.style.top=`calc(${f*100}% - 20px)`;const fl=$('fill');if(fl)fl.style.height=f*100+'%';
+ let zi=0;ZM.forEach((m,i)=>{if(d>=m)zi=i});document.querySelectorAll('.zone').forEach(z=>z.classList.toggle('on',+z.dataset.z===zi));
+ document.documentElement.style.setProperty('--f',f.toFixed(3))}
+function say(t){const b=$('bub');if(!b)return;b.textContent=t;b.hidden=false;clearTimeout(say.h);say.h=setTimeout(()=>b.hidden=true,2600)}
+
+function start(){
+ const saved=store.get('steaillon-'+today());
+ if(saved&&saved.done){S=saved;renderEnd();return}
+ const hs=window.claude?.hot?.data?.S;
+ S=hs&&hs.day===today()?hs:saved&&saved.day===today()?saved:null;
+ drawGauge();
+ if(S){if(S.stage==='end')renderEnd();else if(S.stage==='reveal')renderReveal();else renderQ();return}
+ renderIntro();
+}
+function newRun(mode){S={mode,day:today(),cats:mode==='daily'?pick('d'+today()):pick('p'+Math.random()),i:0,res:[],stage:'q'};setDepth(0);renderQ()}
+function save(){if(S.mode==='daily')store.set('steaillon-'+today(),S)}
+window.claude?.hot?.snapshot?.(()=>({S}));
+
+const subT=()=>S&&S.mode==='practice'?tx('practice'):tx('daily')+' #'+dayNo();
+function renderIntro(){
+ S=null;$('sub').textContent=subT();
+ $('view').innerHTML=`<p class="prompt" style="font-size:34px">${esc(tx('hero'))}</p>
+ <ul class="how">${L.how.map(h=>`<li>${esc(h.replace('{bottom}',dist(MAX)).replace(/:\s*Plankton.*$/,'.'))}</li>`).join('')}</ul>
+ <div class="tiers">${TIERS.map(x=>`<span style="color:${x.c}">${esc(tx(x.k))} ${x.p}</span>`).join('')}</div>
+ <div class="acts"><button class="btn" id="go">${esc(tx('start'))}</button><button class="btn alt" id="prac">${esc(tx('prac'))}</button></div>`;
+ $('go').onclick=()=>newRun('daily');$('prac').onclick=()=>newRun('practice');
+}
+function renderQ(){
+ S.stage='q';const [t]=S.cats[S.i];
+ $('sub').textContent=subT();
+ const keep=$('ans')?.value||'';
+ $('view').innerHTML=`<div class="top"><span class="chip c">${esc(tx('qn',{n:S.i+1,t:LEN}))}</span><span class="clock" id="clk">${SECS}</span></div><p class="prompt">${esc(prm(t))}</p>
+ <div class="bar"><i id="tb"></i></div>
+ <form id="f" autocomplete="off"><input id="ans" placeholder="${esc(tx('ph'))}" aria-label="${esc(tx('inputL'))}" autocomplete="off"><button class="btn" type="submit">${esc(tx('submit'))}</button><ul class="sug" id="sug" hidden></ul></form>
+ <div class="bad" id="msg" role="status" aria-live="polite" style="margin-top:8px;font-size:22px"></div><div class="q" id="tl" hidden style="margin-top:8px">${esc(tx('sec',{n:SECS}))}</div>`;
+ const inp=$('ans');inp.value=keep;inp.focus();
+ inp.oninput=suggest;inp.onkeydown=e=>{const li=[...$('sug').children];if(!li.length||$('sug').hidden)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+li.length)%li.length;li.forEach((l,i)=>l.classList.toggle('on',i===sel))}else if(e.key==='Enter'&&sel>=0){e.preventDefault();inp.value=li[sel].textContent;$('sug').hidden=true;sel=-1}else if(e.key==='Escape'){$('sug').hidden=true}};
+ $('sug').onclick=e=>{const l=e.target.closest('li');if(l){inp.value=l.textContent;$('sug').hidden=true;inp.focus()}};
+ $('f').onsubmit=e=>{e.preventDefault();answer(inp.value)};
+ if(!keepTime)left=SECS;keepTime=false;clearInterval(timer);tick();timer=setInterval(()=>{left-=.1;tick();if(left<=0)answer($('ans').value,true)},100);
+}
+function tick(){const b=$('tb');if(!b)return;b.style.width=Math.max(0,left/SECS*100)+'%';b.classList.toggle('low',left<6);const c=$('clk');if(c){c.textContent=Math.ceil(Math.max(0,left));c.classList.toggle('low',left<6)}$('tl').textContent=tx('sec',{n:Math.ceil(Math.max(0,left))})}
+// No name suggestions in any mode: a list of real games would let players pick obscure ones they have never heard of.
+// Typos are fixed by autocorrect only after the player presses Enter.
+const SUGGEST=false;
+function suggest(){const v=key($('ans').value),u=$('sug');sel=-1;if(!SUGGEST||v.length<2){u.hidden=true;return}
+ const out=[];for(const g of G){const k=key(g[0]);const s=k.startsWith(v)?0:k.includes(v)?1:-1;if(s>=0)out.push([s,g[0].length,g[0]])}
+ out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const top=out.slice(0,6);
+ u.innerHTML=top.map(x=>`<li>${esc(x[2])}</li>`).join('');u.hidden=!top.length}
+function answer(text,timeUp){
+ if(S.stage!=='q')return;
+ const [t]=S.cats[S.i];const f=find(text||'',t);let p=0;
+ if(f.kind==='ok'&&f.fixed&&!timeUp){// autocorrect fills in the fixed name; the player presses Enter again to send it
+  const inp=$('ans'),m=$('msg');if(inp){inp.value=G[f.i][0];inp.focus()}if(m){m.className='good';m.textContent=tx('didYou')}return}
+ if(f.kind!=='ok'&&!timeUp){// a miss does not end the prompt: say why and let them try again while the clock runs
+  const m=$('msg');if(m){m.className='bad';m.textContent=f.kind==='wrongtag'?tx('tryTag',{n:G[f.i][0]}):f.kind==='nosteam'?tx('nosteam',{n:f.name})+' '+tx('tryAgain'):f.kind==='empty'?tx('typeSth'):tx('unknown',{n:(text||'').trim()})+' '+tx('unknown2')}
+  const inp=$('ans');if(inp){inp.select();inp.focus()}return}
+ clearInterval(timer);S.stage='reveal';
+ if(f.kind==='ok'){p=TIERS[tierOf(pts(f.i,t))].p}
+ S.res.push({t,text:(text||'').slice(0,80),kind:f.kind,i:f.i,name:f.name,fixed:f.fixed,p});save();renderReveal();setDepth(total());
+}
+function examples(t){const ids=T[t].slice().sort((a,b)=>G[a][6]-G[b][6]);const top=ids[ids.length-1];const deep=ids.filter(i=>G[i][1]>=20).slice(0,25);const r=rng(t+today());const ex=[];while(ex.length<3&&deep.length){ex.push(deep.splice(Math.floor(r()*deep.length),1)[0])}return{top,ex}}
+function renderReveal(){
+ const r=S.res[S.i],[t]=S.cats[S.i],q=prm(t),{top,ex}=examples(t);
+ let head;const fx='';
+ if(r.kind==='ok'){const g=G[r.i];head=`<p class="res good">${esc(g[0])}</p><div class="q">${esc([g[4]>0?tx('owners',{n:fmt(g[4])}):'',tx(g[1]===1&&L.review1?'review1':'reviews',{n:fmt(g[1])}),g[5]>=0&&g[4]>0?tx('now',{n:fmt(g[5])}):''].filter(Boolean).join(' · '))}${r.p<=10?esc(tx('known')):r.p>=85?esc(tx('gem')):''}</div>`}
+ else if(r.kind==='wrongtag')head=`<p class="res bad">${esc(G[r.i][0])}</p><div class="q">${esc(tx('wrong'))}</div>`;
+ else if(r.kind==='nosteam')head=`<p class="res bad">${esc(tx('nosteam',{n:r.name}))}</p>`;
+ else if(r.kind==='empty')head=`<p class="res bad">${esc(tx('timeup'))}</p>`;
+ else head=`<p class="res bad">${esc(tx('unknown',{n:r.text}))}</p><div class="q">${esc(tx('unknown2'))}</div>`;
+ const T0=r.p?TIERS[tierByP(r.p)]||TIERS[0]:null;if(T0)say(T0.p>=85?'!!!':T0.p>=60?'ooh':'blub');
+ $('view').innerHTML=`<div class="top"><span class="chip c">${esc(tx('qn',{n:S.i+1,t:LEN}))}</span><span class="chip">${esc(q)}</span></div>${head}${fx}<div class="tier">${T0?`<span class="badge" style="color:${T0.c}">${esc(tx(T0.k))}</span>`:''}<span class="pts">+${r.p}</span></div>
+ <div class="ex">${esc(tx('shallow'))} <b>${esc(G[top][0])}</b> (${fmt(G[top][1])} ${esc(tx('rev'))})<br>${esc(tx('deep'))} ${ex.map(i=>`<b>${esc(G[i][0])}</b> (${fmt(G[i][1])})`).join(', ')}</div>
+ <div class="acts"><button class="btn" id="nx">${esc(S.i+1<LEN?tx('next'):tx('seeRes'))}</button></div>`;
+ const b=$('nx');b.focus();b.onclick=()=>{S.i++;if(S.i<LEN)renderQ();else{S.done=true;S.stage='end';save();renderEnd()}};
+}
+// Like Krillion's answer reveal: for a prompt, show well-known examples from every tier, One In A Gemillion first.
+function tierExamples(t){const by=[[],[],[],[],[]];for(const i of T[t])by[tierOf(pts(i,t))].push(i);
+ return`<div class="exh">${esc(tx('exTitle'))}</div>`+[4,3,2,1,0].filter(k=>by[k].length).map(k=>{const top=by[k].sort((x,y)=>G[y][1]-G[x][1]).slice(0,3);
+  return`<div class="exr" style="--c:${TIERS[k].c}"><b>${TIERS[k].e} ${esc(tx(TIERS[k].k))} · +${TIERS[k].p}</b>${top.map(i=>`<span>${esc(G[i][0])}</span>`).join('')}</div>`}).join('')}
+function renderEnd(){
+ drawGauge();const sc=total();setDepth(sc);
+ $('sub').textContent=subT();
+ const sq=p=>p===0?'⬛':(TIERS[tierByP(p)]||TIERS[0]).e;
+ const share=`Gemillion #${dayNo()} · ${dist(sc)} · ${zoneOf(sc)}\n${S.res.map(r=>sq(r.p)).join('')}`;
+ const col=p=>p?(TIERS[tierByP(p)]||TIERS[0]).c:'#2a3a52';
+ $('view').innerHTML=`<div class="top"><span class="chip c">${esc(tx('over'))}</span><span class="chip">${esc(tx('zoneL'))}: ${esc(zoneOf(sc))}</span></div><div class="big">${esc(dist(sc))}</div><div class="strip">${S.res.map(r=>`<i style="color:${col(r.p)}"></i>`).join('')}</div>
+ <div class="rows">${S.res.map((r,k)=>{const nm=r.kind==='ok'||r.kind==='wrongtag'?G[r.i][0]:r.kind==='nosteam'?r.name:r.text||'—';return`<div class="row tap" data-k="${k}" role="button" tabindex="0" style="--c:${col(r.p)}"><div><div class="t">${esc(prm(S.cats[k][0]))}</div><div class="a">${esc(nm)}</div></div><div class="p">${r.p?esc(tx((TIERS[tierByP(r.p)]||TIERS[0]).k))+' · ':''}+${r.p}</div><div class="meter"><i style="width:${r.p}%"></i></div><div class="exs" hidden></div></div>`}).join('')}</div><div class="q hint">${esc(tx('tapRow'))}</div>
+ <div class="acts">${S.mode==='daily'?`<button class="btn" id="cp">${esc(tx('copy'))}</button>`:''}<button class="btn alt" id="pr">${esc(tx('prac'))}</button>${S.mode==='daily'?`<button class="btn alt" id="rp">${esc(tx('replay'))}</button>`:''}</div><div class="q" id="cpm"></div>
+ ${S.mode==='daily'?`<div class="ex">${esc(tx('tomorrow'))}</div>`:''}`;
+ const cp=$('cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(share);$('cpm').textContent=tx('copied')}catch(e){$('cpm').textContent=share}};
+ $('pr').onclick=()=>newRun('practice');
+ document.querySelectorAll('.row.tap').forEach(el=>{const open=()=>{const box=el.querySelector('.exs');if(!box.innerHTML)box.innerHTML=tierExamples(S.cats[+el.dataset.k][0]);box.hidden=!box.hidden;el.classList.toggle('open',!box.hidden)};
+  el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}});
+ const rp=$('rp');if(rp)rp.onclick=()=>{try{localStorage.removeItem('steaillon-'+today())}catch(e){}newRun('daily')};
+}
+
+function chrome(){document.documentElement.lang=lang==='tr'?'tr':L.loc;$('gearT').textContent=tx('settings');$('sub').textContent=subT();$('motto').textContent=tx('motto');$('tagline').textContent=tx('tagline');
+ $('lDepth').textContent=tx('depth');$('lScore').textContent=tx('score');$('lZone').textContent=tx('zone');$('foot').innerHTML=L.foot;
+ $('dlgT').textContent=tx('settings');$('dlgL').textContent=tx('lang');$('dlgX').textContent=tx('ok');
+ $('langs').innerHTML=Object.entries(LANG).map(([k,v])=>`<label class="opt"><input type="radio" name="lang" value="${k}"${k===lang?' checked':''}>${esc(v.name)}</label>`).join('')}
+function setLang(k){if(!LANG[k]||k===lang)return;lang=k;L=LANG[k];try{localStorage.setItem('steaillon-lang',k)}catch(e){}chrome();
+ if(!G.length){$('view').innerHTML=`<p>${esc(tx('loading'))}</p>`;return}
+ drawGauge();setDepth(S?total():0);
+ if(!S)renderIntro();else if(S.stage==='end')renderEnd();else if(S.stage==='reveal')renderReveal();else{keepTime=true;renderQ()}}
+const dlg=$('dlg');let wasPaused=false;
+$('gear').onclick=()=>{dlg.hidden=false;if(S&&S.stage==='q'){clearInterval(timer);wasPaused=true}(dlg.querySelector('input:checked')||$('dlgX')).focus()};
+const closeDlg=()=>{dlg.hidden=true;if(wasPaused&&S&&S.stage==='q'){wasPaused=false;keepTime=true;renderQ()}else wasPaused=false;$('gear').focus()};
+$('dlgX').onclick=closeDlg;dlg.onclick=e=>{if(e.target===dlg)closeDlg()};
+dlg.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
+$('langs').onchange=e=>{const pause=wasPaused;setLang(e.target.value);if(pause&&S&&S.stage==='q'){clearInterval(timer);wasPaused=true}};
+chrome();$('view').innerHTML=`<p>${esc(tx('loading'))}</p>`;
+{const sea=$('sea');sea.innerHTML=Array.from({length:18},(_,i)=>`<i class="bubble" style="left:${(i*53)%100}%;animation-duration:${9+(i*7)%13}s;animation-delay:-${(i*3)%11}s;transform:scale(${.6+(i%4)*.3})"></i>`).join('')}
+const go=()=>fetch('games.json').then(r=>r.json()).then(d=>{G=d.g;T=d.t;build();start()}).catch(()=>{$('view').innerHTML=`<p>${esc(tx('loadErr'))}</p>`});
+go();
+}
+</script>
+</body>
+</html>
