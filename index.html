@@ -31,10 +31,12 @@ header{grid-column:1/-1;text-align:center;padding:10px 0 4px;position:relative}
 .gear:hover{border-color:var(--cy);color:#fff}.gear:focus-visible{outline:3px solid var(--yl);outline-offset:3px}
 .dlg{position:fixed;inset:0;z-index:40;background:rgba(6,4,10,.82);display:grid;place-items:center;padding:16px}
 .dlg[hidden]{display:none}
-#langs{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;max-height:62vh;overflow:auto;margin:8px 0}
-#langs .opt{margin:0;min-height:40px;font-size:21px;gap:8px}
-#langs .opt:is(:lang(ru),:lang(ja),:lang(zh),:lang(ko)),html:is(:lang(ru),:lang(ja),:lang(zh),:lang(ko)) body{font-size:18px}
-@media(max-width:380px){#langs{grid-template-columns:1fr}}
+#langs{display:block;width:100%;min-height:52px;margin:6px 0 18px;padding:8px 40px 8px 12px;font:24px VT323,'Noto Sans Mono','Noto Sans',sans-serif;color:#fff;background:#0f0b16 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10'%3E%3Cpath d='M0 0h14L7 10z' fill='%23b58cff'/%3E%3C/svg%3E") no-repeat right 14px center;border:2px solid var(--cy);appearance:none;-webkit-appearance:none;cursor:pointer}
+#langs:focus-visible{outline:3px solid var(--yl);outline-offset:2px}
+#langs option{background:#15111d;color:#ddd3e8;font-family:system-ui,sans-serif;font-size:18px}
+.dlgT{font-size:30px;color:#fff;margin:0 0 14px}
+.dlgL{display:block;color:var(--dim);font-size:20px}
+html:is(:lang(ru),:lang(ja),:lang(zh),:lang(ko)) body{font-size:18px}
 .dlg .card{width:min(420px,100%);animation:pop .25s ease-out}
 .opt{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 10px;border:2px solid var(--line);margin:8px 0;cursor:pointer;font-size:24px}
 .opt:has(input:checked){border-color:var(--cy);background:#2f2148}
@@ -125,7 +127,7 @@ footer{grid-column:1/-1;color:#6c5f80;font-size:16px;text-align:center;padding:1
 <div class="sea" id="sea" aria-hidden="true"></div><div class="scan" aria-hidden="true"></div>
 <div class="wrap">
 <header>
- <button class="gear" id="gear" type="button" aria-haspopup="dialog"><span id="gearT">Ayarlar</span></button>
+ <button class="gear" id="gear" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙ </span><span id="gearT">Ayarlar</span></button>
  <h1>GEMILLION</h1>
  <p class="motto" id="motto">One In A Gemillion</p>
  <p class="sub" id="sub">GÜNLÜK KAZI</p>
@@ -144,9 +146,9 @@ footer{grid-column:1/-1;color:#6c5f80;font-size:16px;text-align:center;padding:1
 </div>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgT">
  <div class="card">
-  <p class="prompt" id="dlgT" style="font-size:32px">Ayarlar</p>
-  <div class="q" id="dlgL">Dil</div>
-  <div id="langs"></div>
+  <h2 class="dlgT" id="dlgT">Ayarlar</h2>
+  <label class="dlgL" id="dlgL" for="langs">Dil</label>
+  <select id="langs"></select>
   <div class="acts"><button class="btn" id="dlgX" type="button">Tamam</button></div>
  </div>
 </div>
@@ -368,13 +370,13 @@ function renderEnd(){
 function chrome(){document.documentElement.lang=lang==='tr'?'tr':L.loc;$('gearT').textContent=tx('settings');$('sub').textContent=subT();$('motto').textContent=tx('motto');$('tagline').textContent=tx('tagline');
  $('lDepth').textContent=tx('depth');$('lScore').textContent=tx('score');$('lZone').textContent=tx('zone');$('foot').innerHTML=L.foot;
  $('dlgT').textContent=tx('settings');$('dlgL').textContent=tx('lang');$('dlgX').textContent=tx('ok');
- $('langs').innerHTML=Object.entries(LANG).map(([k,v])=>`<label class="opt" lang="${v.loc||'tr'}"><input type="radio" name="lang" value="${k}"${k===lang?' checked':''}>${esc(v.name)}</label>`).join('')}
+ $('langs').innerHTML=Object.entries(LANG).map(([k,v])=>`<option value="${k}" lang="${v.loc||'tr'}"${k===lang?' selected':''}>${esc(v.name)}</option>`).join('')}
 function setLang(k){if(!LANG[k]||k===lang)return;lang=k;L=LANG[k];try{localStorage.setItem('steaillon-lang',k)}catch(e){}chrome();
  if(!G.length){$('view').innerHTML=`<p>${esc(tx('loading'))}</p>`;return}
  drawGauge();setDepth(S?total():0);
  if(!S)renderIntro();else if(S.stage==='end')renderEnd();else if(S.stage==='reveal')renderReveal();else{keepTime=true;renderQ()}}
 const dlg=$('dlg');let wasPaused=false;
-$('gear').onclick=()=>{dlg.hidden=false;if(S&&S.stage==='q'){clearInterval(timer);wasPaused=true}(dlg.querySelector('input:checked')||$('dlgX')).focus()};
+$('gear').onclick=()=>{dlg.hidden=false;if(S&&S.stage==='q'){clearInterval(timer);wasPaused=true}$('langs').focus()};
 const closeDlg=()=>{dlg.hidden=true;if(wasPaused&&S&&S.stage==='q'){wasPaused=false;keepTime=true;renderQ()}else wasPaused=false;$('gear').focus()};
 $('dlgX').onclick=closeDlg;dlg.onclick=e=>{if(e.target===dlg)closeDlg()};
 dlg.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
