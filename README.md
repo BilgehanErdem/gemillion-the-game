@@ -1,7 +1,7 @@
 # gemillion-the-game
 Yet another game, this one is from Gokturk
 
-**Gemillion** is a daily Steam-games trivia game, inspired by Krillion. Each day you get 7 categories ("Name a horror game") and 25 seconds for each. Name a game that fits: the less known it is, the deeper you dive. Rare finds are worth more: Ordinary Rock 10 · Ordinary Gem 30 · Rare Gem 60 · Hidden Gem 85 · One In A Gemillion 100.
+**Gemillion** is a daily Steam-games trivia game, inspired by Krillion. Each day you get 7 categories ("Name a horror game") and 25 seconds for each. Name a game that fits: the less known it is, the deeper you dig. Rare finds are worth more: Ordinary Rock 10 · Ordinary Gem 30 · Rare Gem 60 · Hidden Gem 85 · One In A Gemillion 100.
 
 - Languages: Türkçe, English (Canada), English (US)
 - About 51,800 Steam games, taken from Steam's own store tags and review counts (December 2026)
