@@ -288,14 +288,15 @@ function newRun(mode){S={mode,day:today(),cats:mode==='daily'?pick('d'+today()):
 function save(){if(S.mode==='daily')store.set('steaillon-'+today(),S)}
 window.claude?.hot?.snapshot?.(()=>({S}));
 
+const PRAC=!/github\.io$/.test(location.hostname); // public site: practice mode is held back for premium
 const subT=()=>S&&S.mode==='practice'?tx('practice'):tx('daily')+' #'+dayNo();
 function renderIntro(){
  S=null;$('sub').textContent=subT();
  $('view').innerHTML=`<p class="prompt" style="font-size:34px">${esc(tx('hero'))}</p>
  <ul class="how">${L.how.map(h=>`<li>${esc(h.replace('{bottom}',dist(MAX)))}</li>`).join('')}</ul>
  <div class="tiers">${TIERS.map(x=>`<span style="color:${x.c}">${esc(tx(x.k))} ${x.p}</span>`).join('')}</div>
- <div class="acts"><button class="btn" id="go">${esc(tx('start'))}</button><button class="btn alt" id="prac">${esc(tx('prac'))}</button></div>`;
- $('go').onclick=()=>newRun('daily');$('prac').onclick=()=>newRun('practice');
+ <div class="acts"><button class="btn" id="go">${esc(tx('start'))}</button>${PRAC?`<button class="btn alt" id="prac">${esc(tx('prac'))}</button>`:''}</div>`;
+ $('go').onclick=()=>newRun('daily');if(PRAC)$('prac').onclick=()=>newRun('practice');
 }
 function renderQ(){
  S.stage='q';const [t]=S.cats[S.i];
@@ -358,10 +359,10 @@ function renderEnd(){
  const col=p=>p?(TIERS[tierByP(p)]||TIERS[0]).c:'#2a3a52';
  $('view').innerHTML=`<div class="top"><span class="chip c">${esc(tx('over'))}</span><span class="chip">${esc(tx('zoneL'))}: ${esc(zoneOf(sc))}</span></div><div class="big">${esc(dist(sc))}</div><div class="strip">${S.res.map(r=>`<i style="color:${col(r.p)}"></i>`).join('')}</div>
  <div class="rows">${S.res.map((r,k)=>{const nm=r.kind==='ok'||r.kind==='wrongtag'?G[r.i][0]:r.kind==='nosteam'?r.name:r.text||'—';return`<div class="row tap" data-k="${k}" role="button" tabindex="0" style="--c:${col(r.p)}"><div><div class="t">${esc(prm(S.cats[k][0]))}</div><div class="a">${esc(nm)}</div></div><div class="p">${r.p?esc(tx((TIERS[tierByP(r.p)]||TIERS[0]).k))+' · ':''}+${r.p}</div><div class="meter"><i style="width:${r.p}%"></i></div><div class="exs" hidden></div></div>`}).join('')}</div><div class="q hint">${esc(tx('tapRow'))}</div>
- <div class="acts">${S.mode==='daily'?`<button class="btn" id="cp">${esc(tx('copy'))}</button>`:''}<button class="btn alt" id="pr">${esc(tx('prac'))}</button>${S.mode==='daily'?`<button class="btn alt" id="rp">${esc(tx('replay'))}</button>`:''}</div><div class="q" id="cpm"></div>
- ${S.mode==='daily'?`<div class="ex">${esc(tx('tomorrow'))}</div>`:''}`;
+ <div class="acts">${S.mode==='daily'?`<button class="btn" id="cp">${esc(tx('copy'))}</button>`:''}${PRAC?`<button class="btn alt" id="pr">${esc(tx('prac'))}</button>`:''}${S.mode==='daily'?`<button class="btn alt" id="rp">${esc(tx('replay'))}</button>`:''}</div><div class="q" id="cpm"></div>
+ ${S.mode==='daily'?`<div class="ex">${esc(PRAC?tx('tomorrow'):(tx('tomorrow').match(/^.*?[.。!！]/)||[tx('tomorrow')])[0])}</div>`:''}`;
  const cp=$('cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(share);$('cpm').textContent=tx('copied')}catch(e){$('cpm').textContent=share}};
- $('pr').onclick=()=>newRun('practice');
+ if(PRAC)$('pr').onclick=()=>newRun('practice');
  document.querySelectorAll('.row.tap').forEach(el=>{const open=()=>{const box=el.querySelector('.exs');if(!box.innerHTML)box.innerHTML=tierExamples(S.cats[+el.dataset.k][0]);box.hidden=!box.hidden;el.classList.toggle('open',!box.hidden)};
   el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}});
  const rp=$('rp');if(rp)rp.onclick=()=>{try{localStorage.removeItem('steaillon-'+today())}catch(e){}newRun('daily')};
