@@ -156,7 +156,7 @@ footer{grid-column:1/-1;color:#6c5f80;font-size:16px;text-align:center;padding:1
 {
 const LEN=7,SECS=25,MAX=700;
 const TAGS=["Open World","Souls-like","Horror","Survival","Puzzle","Racing","City Builder","Metroidvania","Sandbox","Space","Farming Sim","Card Game","FPS","Zombies","Free","Roguelike","Roguelite","Platformer","Stealth","Cyberpunk","Post-apocalyptic","Turn-Based Strategy","Medieval","Pirates","Dinosaurs"];
-let CATS=[];// filled once the data says which categories have enough games
+let CATS=[],PR=null,TN={};// filled once the data says which categories have enough games
 const ZM=[0,60,120,180,240,300,360,420,480,540,600,700];
 const EN={name:'',settings:'Settings',lang:'Language',ok:'Done',daily:'DAILY DIG',practice:'PRACTICE',
  tagline:'7 prompts · 25 seconds each · rarer games dig you deeper',depth:'depth',score:'score',zone:'zone',loading:'Loading the Steam library…',loadErr:'Could not load the game data. Refresh the page.',
@@ -218,10 +218,13 @@ const dayNo=()=>{const [y,m,d]=today().split('-').map(Number);return Math.round(
 function rng(seed){let h=1779033703^seed.length;for(const c of seed){h=Math.imul(h^c.charCodeAt(0),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
 function shuf(seed){const r=rng(seed),a=CATS.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function pick(seed){return shuf(seed).slice(0,LEN)}
+// Practice never uses today's daily prompts, and goes through every other prompt before repeating one.
+let PDECK=[];function practiceCats(){const day=new Set(dailyCats(dayNo()).map(c=>c[0]));const out=[];
+ while(out.length<LEN){if(!PDECK.length)PDECK=shuf('p'+Math.random()).filter(c=>!day.has(c[0]));const c=PDECK.shift();if(!out.includes(c))out.push(c)}return out}
 // Daily prompts come from a shuffled deck of all categories: every category is used once before any comes back,
-// so two days in a row never share a prompt.
-function dailyCats(n){if(n<1)return pick('d'+today());let deck=[],cyc=0,out=[],prev=[];
- for(let d=1;d<=n;d++){out=[];while(out.length<LEN){if(!deck.length){const f=shuf('deck'+cyc++),late=c=>out.includes(c)||prev.includes(c);deck=[...f.filter(c=>!late(c)),...f.filter(late)]}out.push(deck.shift())}prev=out}
+// so two days in a row never share a prompt, and a prompt used in the last 30 days goes to the back of the next deck.
+function dailyCats(n){if(n<1)return pick('d'+today());let deck=[],cyc=0,out=[],recent=[];
+ for(let d=1;d<=n;d++){out=[];while(out.length<LEN){if(!deck.length){const f=shuf('deck'+cyc++),r=new Set([...recent.flat(),...out]),late=c=>r.has(c);deck=[...f.filter(c=>!late(c)),...f.filter(late)]}out.push(deck.shift())}recent.push(out);if(recent.length>30)recent.shift()}
  return out}
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
@@ -244,8 +247,10 @@ function build(){
   const rest=w.slice(k).join(' ');addAlias(b[0]+' '+rest,j,2);if(k<w.length-1)addAlias(b[0]+w.slice(k).map(x=>/^\d+$/.test(x)?x:x[0]).join(''),j,2);if(/^\d+$/.test(rest))addAlias(b[0]+' 1',b[1],3);break}});
  for(const[a,{i}]of AC){if(!IDX.has(a)||!IDX.get(a).some(x=>x[1]>=3&&G[x[0]][1]>=G[i][1]))addAlias(a,i,3);ACR.add(a)}
  ALIASES=[...IDX.keys()].filter(k=>k.length>=5&&!ACR.has(k));
+ // pair prompts ("Horror + Co-op"): games that have both tags
+ for(const t of PR||[])if(t.includes(' + ')&&!T[t]){const[a,b]=t.split(' + ');if(T[a]&&T[b]){const sb=new Set(T[b]);T[t]=T[a].filter(i=>sb.has(i))}}
  for(const[t,ids]of Object.entries(T)){TS[t]=new Set(ids);MAXR[t]=Math.max(...ids.map(i=>G[i][6]));MINR[t]=Math.min(...ids.map(i=>G[i][6]))}
- CATS=TAGS.filter(t=>T[t]&&T[t].length>=20).map(t=>[t]);
+ CATS=(PR||TAGS).filter(t=>T[t]&&T[t].length>=20).map(t=>[t]);
 }
 function lev(a,b,max){// edit distance where swapping two neighbouring letters counts as one typo
  if(Math.abs(a.length-b.length)>max)return max+1;let pp=null,p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];let lo=i;for(let j=1;j<=b.length;j++){let v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(pp&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,pp[j-2]+1);c[j]=v;lo=Math.min(lo,v)}if(lo>max)return max+1;pp=p;p=c}return p[b.length]}
@@ -281,7 +286,10 @@ const TIERS=[{k:'plankton',p:10,c:'#9a93a6',e:'🪨'},{k:'schooler',p:30,c:'#5fb
 const tierOf=s=>s<25?0:s<45?1:s<65?2:s<85?3:4;
 const tierByP=p=>TIERS.findIndex(x=>x.p===p);
 const zoneOf=d=>{let z=0;ZM.forEach((m,i)=>{if(d>=m)z=i});return L.zones[z]};
-const prm=t=>L.cats[t];
+// Prompts beyond the hand-written 25 use Steam's own tag names in each language.
+const TPL={en:['Name a game tagged “{a}”','Name a game tagged “{a}” + “{b}”'],tr:['“{a}” etiketli bir oyun yaz','“{a}” ve “{b}” etiketli bir oyun yaz'],fr:['Cite un jeu « {a} »','Cite un jeu « {a} » + « {b} »'],es:['Di un juego de «{a}»','Di un juego de «{a}» + «{b}»'],de:['Nenne ein Spiel mit „{a}“','Nenne ein Spiel mit „{a}“ + „{b}“'],pt:['Diga um jogo de “{a}”','Diga um jogo de “{a}” + “{b}”'],it:['Nomina un gioco “{a}”','Nomina un gioco “{a}” + “{b}”'],pl:['Podaj grę z tagiem „{a}”','Podaj grę z tagami „{a}” + „{b}”'],ru:['Назови игру с меткой «{a}»','Назови игру с метками «{a}» + «{b}»'],ja:['「{a}」のゲームを挙げよ','「{a}」+「{b}」のゲームを挙げよ'],zh:['说出一款“{a}”游戏','说出一款“{a}”+“{b}”游戏'],ko:['‘{a}’ 게임을 말해 보세요','‘{a}’ + ‘{b}’ 게임을 말해 보세요']};
+const tagName=x=>(TN[x]&&TN[x][lang])||x;
+const prm=t=>{if(L.cats[t])return L.cats[t];const tp=TPL[lang]||TPL.en,ps=t.split(' + ');return ps.length>1?tp[1].replace('{a}',tagName(ps[0])).replace('{b}',tagName(ps[1])):tp[0].replace('{a}',tagName(t))};
 const total=()=>S.res.reduce((a,r)=>a+r.p,0);
 
 function diverSVG(){// pixel gamepad mascot in a miner's helmet: 14x13 grid
@@ -303,7 +311,7 @@ function start(){
  if(S){if(S.stage==='end')renderEnd();else if(S.stage==='reveal')renderReveal();else renderQ();return}
  renderIntro();
 }
-function newRun(mode){S={mode,day:today(),cats:mode==='daily'?dailyCats(dayNo()):pick('p'+Math.random()),i:0,res:[],stage:'q'};setDepth(0);renderQ()}
+function newRun(mode){S={mode,day:today(),cats:mode==='daily'?dailyCats(dayNo()):practiceCats(),i:0,res:[],stage:'q'};setDepth(0);renderQ()}
 function save(){if(S.mode==='daily')store.set('steaillon-'+today(),S)}
 window.claude?.hot?.snapshot?.(()=>({S}));
 
@@ -403,7 +411,7 @@ dlg.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
 $('langs').onchange=e=>{const pause=wasPaused;setLang(e.target.value);if(pause&&S&&S.stage==='q'){clearInterval(timer);wasPaused=true}};
 chrome();$('view').innerHTML=`<p>${esc(tx('loading'))}</p>`;
 {const sea=$('sea'),GC=['#b58cff','#3ee08f','#5fb8ff','#ff5c8a','#ffd35c'];sea.innerHTML=Array.from({length:26},(_,i)=>`<i class="bubble" style="left:${(i*53+7)%100}%;top:${12+(i*37)%86}%;--g:${GC[i%5]};animation-duration:${3+(i*7)%6}s;animation-delay:-${(i*3)%7}s"></i>`).join('')}
-const go=()=>fetch('games.json').then(r=>r.json()).then(d=>{G=d.g;T=d.t;build();start()}).catch(()=>{$('view').innerHTML=`<p>${esc(tx('loadErr'))}</p>`});
+const go=()=>fetch('games.json').then(r=>r.json()).then(d=>{G=d.g;if(d.d){T={};for(const[k,v]of Object.entries(d.d)){let a=0;T[k]=v.map(x=>a+=x)}}else T=d.t;PR=d.p||null;TN=d.n||{};build();start()}).catch(()=>{$('view').innerHTML=`<p>${esc(tx('loadErr'))}</p>`});
 go();
 }
 </script>
