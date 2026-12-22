@@ -228,12 +228,21 @@ function dailyCats(n){if(n<1)return pick('d'+today());let deck=[],cyc=0,out=[],r
  return out}
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-function addAlias(a,i,w){const k=key(a);if(k.length<2)return;if(!IDX.has(k))IDX.set(k,[]);const l=IDX.get(k);if(!l.some(x=>x[0]===i))l.push([i,w])}
-function build(){
- G.forEach((g,i)=>{const n=g[0];addAlias(n,i,3);const base=norm(n).replace(ED,' ').trim();if(base.includes(' ')||base.length>=8)addAlias(base,i,2);
+// addAliasN takes text that is already normalized, so each name is normalized once (fast load with 100k+ games)
+function addAlias(a,i,w){addAliasN(norm(a),i,w)}
+function addAliasN(nk,i,w){const k=nk.replace(/ /g,'');if(k.length<2)return;if(!IDX.has(k))IDX.set(k,[]);const l=IDX.get(k);if(!l.some(x=>x[0]===i))l.push([i,w])}
+// The name index (aliases, short names) is built in small steps after the intro shows, so the page opens fast on phones.
+// find() finishes it at once if a player answers before it is done.
+let IDXIT=null,IDXREADY=false;
+function* idxSteps(){
+ const NN=new Array(G.length);
+ for(let i=0;i<G.length;i++){if(i%3000===0)yield;const n=G[i][0],nn=NN[i]=norm(n);addAliasN(nn,i,3);const base=nn.replace(ED,' ').replace(/  +/g,' ').trim();if(base.includes(' ')||base.length>=8)addAliasN(base,i,2);
   const m=n.split(/\s*(?::|—|–|\s-\s)\s*/);if(m.length>1){addAlias(m[0],i,1);addAlias(m.slice(1).join(' '),i,1)}
-  const nb=norm(n).match(/^(.+? \d+) [a-z]/);if(nb)addAlias(nb[1],i,1)});// "resident evil 7" finds Resident Evil 7 Biohazard
- for(const[k,v]of Object.entries(MANUAL)){const i=G.findIndex(g=>g[0]===v);if(i>=0)addAlias(k,i,4)}
+  const nb=nn.match(/^(.+? \d+) [a-z]/);if(nb)addAliasN(nb[1],i,1)}// "resident evil 7" finds Resident Evil 7 Biohazard
+ yield;
+ const BYN=new Map();G.forEach((g,i)=>{if(!BYN.has(g[0]))BYN.set(g[0],i)});
+ for(const[k,v]of Object.entries(MANUAL)){const i=BYN.get(v);if(i!=null)addAlias(k,i,4)}
+ yield;
  // Short names players use, made from first letters: "tabs" = Totally Accurate Battle Simulator, "bg3", "rdr2", "csgo".
  // Only for well-known games (5,000+ reviews). When two share letters, a title without a subtitle wins ("fnaf" = the first
  // Five Nights at Freddy's), then the better-known game. Never typo-corrected.
@@ -242,15 +251,21 @@ function build(){
    const a=w.map(x=>/^\d+$/.test(x)?x:x[0]).join('');if(a.length<3||a.length>8)continue;const ka=key(a),pr=parts.length===1?1:0,o=AC.get(ka);
    if(!o||pr>o.pr||(pr===o.pr&&g[1]>G[o.i][1]))AC.set(ka,{i,pr})}});
  // Short name + the rest of a sequel's title: "fnaf security breach", "fnaf 2"; "fnaf 1" = the first game.
- const BASE=new Map();for(const[a,{i,pr}]of AC)if(pr)BASE.set(norm(G[i][0]),[a,i]);
- G.forEach((g,j)=>{const w=norm(g[0]).replace(ED,' ').trim().split(/\s+/);for(let k=3;k<w.length&&k<=8;k++){const b=BASE.get(w.slice(0,k).join(' '));if(!b)continue;
-  const rest=w.slice(k).join(' ');addAlias(b[0]+' '+rest,j,2);if(k<w.length-1)addAlias(b[0]+w.slice(k).map(x=>/^\d+$/.test(x)?x:x[0]).join(''),j,2);if(/^\d+$/.test(rest))addAlias(b[0]+' 1',b[1],3);break}});
+ const BASE=new Map();for(const[a,{i,pr}]of AC)if(pr)BASE.set(NN[i],[a,i]);
+ for(let j=0;j<G.length;j++){if(j%5000===0)yield;const w=NN[j].replace(ED,' ').trim().split(/\s+/);for(let k=3;k<w.length&&k<=8;k++){const b=BASE.get(w.slice(0,k).join(' '));if(!b)continue;
+  const rest=w.slice(k).join(' ');addAlias(b[0]+' '+rest,j,2);if(k<w.length-1)addAlias(b[0]+w.slice(k).map(x=>/^\d+$/.test(x)?x:x[0]).join(''),j,2);if(/^\d+$/.test(rest))addAlias(b[0]+' 1',b[1],3);break}}
  for(const[a,{i}]of AC){if(!IDX.has(a)||!IDX.get(a).some(x=>x[1]>=3&&G[x[0]][1]>=G[i][1]))addAlias(a,i,3);ACR.add(a)}
  ALIASES=[...IDX.keys()].filter(k=>k.length>=5&&!ACR.has(k));
+ IDXREADY=true;
+}
+function startIndex(){IDXIT=idxSteps();const step=()=>{const t=performance.now();while(!IDXREADY&&performance.now()-t<25)IDXIT.next();if(!IDXREADY)setTimeout(step,0)};setTimeout(step,0)}
+function ensureIndex(){if(!IDXIT)IDXIT=idxSteps();while(!IDXREADY)IDXIT.next()}
+function build(){
  // pair prompts ("Horror + Co-op"): games that have both tags
  for(const t of PR||[])if(t.includes(' + ')&&!T[t]){const[a,b]=t.split(' + ');if(T[a]&&T[b]){const sb=new Set(T[b]);T[t]=T[a].filter(i=>sb.has(i))}}
- for(const[t,ids]of Object.entries(T)){TS[t]=new Set(ids);MAXR[t]=Math.max(...ids.map(i=>G[i][6]));MINR[t]=Math.min(...ids.map(i=>G[i][6]))}
+ for(const[t,ids]of Object.entries(T)){TS[t]=new Set(ids);let mx=-1e9,mn=1e9;for(const i of ids){const r=G[i][6];if(r>mx)mx=r;if(r<mn)mn=r}MAXR[t]=mx;MINR[t]=mn}
  CATS=(PR||TAGS).filter(t=>T[t]&&T[t].length>=20).map(t=>[t]);
+ startIndex();
 }
 function lev(a,b,max){// edit distance where swapping two neighbouring letters counts as one typo
  if(Math.abs(a.length-b.length)>max)return max+1;let pp=null,p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const c=[i];let lo=i;for(let j=1;j<=b.length;j++){let v=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));if(pp&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,pp[j-2]+1);c[j]=v;lo=Math.min(lo,v)}if(lo>max)return max+1;pp=p;p=c}return p[b.length]}
@@ -265,7 +280,7 @@ const DEEP=60;
 const fixOK=(w,a,d)=>!d||(w>=2?(d<=1&&a.length>=8)||(d<=2&&a.length>=13):d<=1&&a.length>=11);
 const risky=(c,a,tag,d)=>{const p=pts(c[0],tag);if(p<DEEP)return false;if(c[1]<=1&&a.length<8)return true;return!fixOK(c[1],a,d)};
 function find(text,tag){
- const k=key(text);if(!k)return{kind:'empty'};
+ ensureIndex();const k=key(text);if(!k)return{kind:'empty'};
  const n=norm(text);if(NOT_STEAM[n]||NOT_STEAM[k])return{kind:'nosteam',name:NOT_STEAM[n]||NOT_STEAM[k]};
  const rank=(c,a,d)=>{const inT=c.filter(x=>TS[tag].has(x[0])&&!risky(x,a,tag,d));const pool=(inT.length?inT:c).slice().sort((x,y)=>y[1]-x[1]||G[y[0]][1]-G[x[0]][1]);return{i:pool[0][0],ok:inT.length>0}};
  const c=IDX.get(k);
