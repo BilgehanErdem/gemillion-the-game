@@ -221,13 +221,16 @@ function pick(seed){return shuf(seed).slice(0,LEN)}
 // Practice never uses today's daily prompts, and goes through every other prompt before repeating one.
 let PDECK=[];function practiceCats(){const day=new Set(dailyCats(dayNo()).map(c=>c[0]));const out=[];
  while(out.length<LEN){if(!PDECK.length)PDECK=shuf('p'+Math.random()).filter(c=>!day.has(c[0]));const j=PDECK.findIndex(c=>!out.includes(c)&&mixOK(out,c));const c=j>=0?PDECK.splice(j,1)[0]:PDECK.shift();if(!out.includes(c))out.push(c)}return out}
-// A day mixes kinds: at most 2 letter prompts ("starts with S") and 2 title prompts ("Dark in its title"), the rest are game types.
-const kindOf=t=>/^l:/.test(t)||t.includes('@')?1:/^[wx]:/.test(t)?2:0;
-const mixOK=(out,c)=>{const k=kindOf(c[0]);return!k||out.filter(o=>kindOf(o[0])===k).length<2};
-// Daily prompts come from a shuffled deck of all categories: every category is used once before any comes back,
-// so two days in a row never share a prompt, and a prompt used in the last 30 days goes to the back of the next deck.
+// A day never repeats a theme ("co-op horror" and "horror" can't meet), and has at most one title, one company and one review prompt.
+const kindOf=t=>/^(w|pub|q):/.exec(t)?.[1]||'';
+const KIN={FPS:'Shooter','Third-Person Shooter':'Shooter','Hero Shooter':'Shooter','Boomer Shooter':'Shooter','Extraction Shooter':'Shooter','Psychological Horror':'Horror','Survival Horror':'Horror','Jump Scare':'Horror','3D Platformer':'Platformer','Puzzle Platformer':'Platformer','Precision Platformer':'Platformer','Action RPG':'RPG',JRPG:'RPG',MMORPG:'RPG','Souls-like':'RPG','Roguelike Deckbuilder':'Card Game',Deckbuilding:'Card Game','Open World Survival Craft':'Survival','Dark Fantasy':'Fantasy','Football (Soccer)':'Sports',Driving:'Racing','Massively Multiplayer':'MMORPG'};
+const themes=t=>kindOf(t)?[kindOf(t)]:t.split(' + ').map(x=>KIN[x]||x);
+const mixOK=(out,c,prev)=>{const u=new Set([...out,...(prev||[])].flatMap(o=>themes(o[0])));return!themes(c[0]).some(x=>u.has(x))};
+// Daily prompts come from a shuffled deck: every prompt is used once before any comes back, a prompt waits 30+ days,
+// and themes from yesterday are skipped when there is something else to take.
 function dailyCats(n){if(n<1)return pick('d'+today());let deck=[],cyc=0,out=[],recent=[];
- for(let d=1;d<=n;d++){out=[];while(out.length<LEN){if(!deck.length){const f=shuf('deck'+cyc++),r=new Set([...recent.flat(),...out]),late=c=>r.has(c);deck=[...f.filter(c=>!late(c)),...f.filter(late)]}const j=deck.findIndex(c=>mixOK(out,c));out.push(j>0?deck.splice(j,1)[0]:deck.shift())}recent.push(out);if(recent.length>30)recent.shift()}
+ for(let d=1;d<=n;d++){out=[];const late=new Set(recent.flat()),prev=recent[recent.length-1];while(out.length<LEN){if(deck.length<120)deck.push(...shuf('v9deck'+cyc++));
+  const free=c=>!late.has(c)&&!out.includes(c);let j=deck.findIndex(c=>free(c)&&mixOK(out,c,prev));if(j<0)j=deck.findIndex(c=>free(c)&&mixOK(out,c));if(j<0)j=deck.findIndex(free);out.push(deck.splice(j,1)[0])}recent.push(out);if(recent.length>30)recent.shift()}
  return out}
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
@@ -264,47 +267,32 @@ function* idxSteps(){
 function startIndex(){IDXIT=idxSteps();const step=()=>{const t=performance.now();while(!IDXREADY&&performance.now()-t<25)IDXIT.next();if(!IDXREADY)setTimeout(step,0)};setTimeout(step,0)}
 function ensureIndex(){if(!IDXIT)IDXIT=idxSteps();while(!IDXREADY)IDXIT.next()}
 
-// Human prompts (Dec 24, Bilgehan: "make the prompts more human"): plain-English tag phrases (h in games.json),
-// title words ("w:dark"), first letters ("l:s"), tag + letter ("Horror@s") and a few extras ("x:num").
-const WT={"en": "Name a game with “{w}” in its title", "tr": "Adında “{w}” geçen bir oyun söyle", "fr": "Cite un jeu avec « {w} » dans le titre", "es": "Di un juego con «{w}» en el título", "de": "Nenne ein Spiel mit „{w}“ im Titel", "pt": "Diga um jogo com “{w}” no título", "it": "Nomina un gioco con “{w}” nel titolo", "pl": "Podaj grę ze słowem „{w}” w tytule", "ru": "Назови игру со словом «{w}» в названии", "ja": "タイトルに「{w}」が入るゲームを挙げよ", "zh": "说出一款标题里有“{w}”的游戏", "ko": "제목에 ‘{w}’가 들어간 게임을 말해 보세요"},LT={"en": "Name a game that starts with {l}", "tr": "{l} harfiyle başlayan bir oyun söyle", "fr": "Cite un jeu qui commence par {l}", "es": "Di un juego que empiece por {l}", "de": "Nenne ein Spiel, das mit {l} beginnt", "pt": "Diga um jogo que começa com {l}", "it": "Nomina un gioco che inizia con {l}", "pl": "Podaj grę na literę {l}", "ru": "Назови игру на букву {l}", "ja": "{l}で始まるゲームを挙げよ", "zh": "说出一款以 {l} 开头的游戏", "ko": "{l}(으)로 시작하는 게임을 말해 보세요"},TLS={"fr": " — qui commence par {l}", "es": " — que empiece por {l}", "de": " – mit {l} am Anfang", "pt": " — que comece com {l}", "it": " — che inizi con {l}", "pl": " — na literę {l}", "ru": " — на букву {l}", "ja": "（{l}で始まる）", "zh": "（以 {l} 开头）", "ko": " ({l}(으)로 시작)"},XT={"num": {"en": "Name a game with a number in its title", "tr": "Adında sayı geçen bir oyun söyle", "fr": "Cite un jeu avec un nombre dans le titre", "es": "Di un juego con un número en el título", "de": "Nenne ein Spiel mit einer Zahl im Titel", "pt": "Diga um jogo com um número no título", "it": "Nomina un gioco con un numero nel titolo", "pl": "Podaj grę z liczbą w tytule", "ru": "Назови игру с числом в названии", "ja": "タイトルに数字が入るゲームを挙げよ", "zh": "说出一款标题里有数字的游戏", "ko": "제목에 숫자가 들어간 게임을 말해 보세요"}, "color": {"en": "Name a game with a color in its title", "tr": "Adında bir renk geçen bir oyun söyle", "fr": "Cite un jeu avec une couleur dans le titre (en anglais)", "es": "Di un juego con un color en el título (en inglés)", "de": "Nenne ein Spiel mit einer Farbe im Titel (auf Englisch)", "pt": "Diga um jogo com uma cor no título (em inglês)", "it": "Nomina un gioco con un colore nel titolo (in inglese)", "pl": "Podaj grę z kolorem w tytule (po angielsku)", "ru": "Назови игру с цветом в названии (на английском)", "ja": "タイトルに色（英語）が入るゲームを挙げよ", "zh": "说出一款标题里有颜色（英文）的游戏", "ko": "제목에 색깔(영어)이 들어간 게임을 말해 보세요"}, "animal": {"en": "Name a game with an animal in its title", "tr": "Adında bir hayvan geçen bir oyun söyle (İngilizce)", "fr": "Cite un jeu avec un animal dans le titre (en anglais)", "es": "Di un juego con un animal en el título (en inglés)", "de": "Nenne ein Spiel mit einem Tier im Titel (auf Englisch)", "pt": "Diga um jogo com um animal no título (em inglês)", "it": "Nomina un gioco con un animale nel titolo (in inglese)", "pl": "Podaj grę ze zwierzęciem w tytule (po angielsku)", "ru": "Назови игру с животным в названии (на английском)", "ja": "タイトルに動物（英語）が入るゲームを挙げよ", "zh": "说出一款标题里有动物（英文）的游戏", "ko": "제목에 동물(영어)이 들어간 게임을 말해 보세요"}, "food": {"en": "Name a game with a food in its title", "tr": "Adında bir yiyecek geçen bir oyun söyle (İngilizce)", "fr": "Cite un jeu avec un aliment dans le titre (en anglais)", "es": "Di un juego con una comida en el título (en inglés)", "de": "Nenne ein Spiel mit einem Essen im Titel (auf Englisch)", "pt": "Diga um jogo com uma comida no título (em inglês)", "it": "Nomina un gioco con un cibo nel titolo (in inglese)", "pl": "Podaj grę z jedzeniem w tytule (po angielsku)", "ru": "Назови игру с едой в названии (на английском)", "ja": "タイトルに食べ物（英語）が入るゲームを挙げよ", "zh": "说出一款标题里有食物（英文）的游戏", "ko": "제목에 음식(영어)이 들어간 게임을 말해 보세요"}, "one": {"en": "Name a game with a one-word title", "tr": "Adı tek kelime olan bir oyun söyle", "fr": "Cite un jeu dont le titre fait un seul mot", "es": "Di un juego cuyo título sea una sola palabra", "de": "Nenne ein Spiel mit nur einem Wort im Titel", "pt": "Diga um jogo com título de uma só palavra", "it": "Nomina un gioco con un titolo di una sola parola", "pl": "Podaj grę z jednowyrazowym tytułem", "ru": "Назови игру, название которой из одного слова", "ja": "タイトルが1単語のゲームを挙げよ", "zh": "说出一款标题只有一个单词的游戏", "ko": "제목이 한 단어인 게임을 말해 보세요"}, "seq": {"en": "Name a sequel (2, 3 or II in the title)", "tr": "Bir devam oyunu söyle (adında 2, 3 ya da II olan)", "fr": "Cite une suite (2, 3 ou II dans le titre)", "es": "Di una secuela (2, 3 o II en el título)", "de": "Nenne eine Fortsetzung (2, 3 oder II im Titel)", "pt": "Diga uma continuação (2, 3 ou II no título)", "it": "Nomina un seguito (2, 3 o II nel titolo)", "pl": "Podaj kontynuację (2, 3 lub II w tytule)", "ru": "Назови сиквел (2, 3 или II в названии)", "ja": "続編を挙げよ（タイトルに2・3・IIなど）", "zh": "说出一款续作（标题里有 2、3 或 II）", "ko": "속편을 말해 보세요 (제목에 2, 3, II 등)"}},XL={"color": ["red", "blue", "green", "black", "white", "yellow", "purple", "pink", "orange", "gold", "silver", "grey", "gray", "brown", "crimson", "scarlet", "violet"], "animal": ["cat", "dog", "fox", "wolf", "bear", "bird", "horse", "fish", "shark", "rabbit", "bunny", "duck", "frog", "snake", "spider", "pig", "cow", "goat", "chicken", "monkey", "lion", "tiger", "rat", "mouse", "owl", "bee", "ant", "crab", "octopus", "whale", "penguin", "turtle", "deer", "dino", "dinosaur", "goose", "bat", "hamster", "panda", "raccoon", "squirrel", "sheep"], "food": ["pizza", "burger", "cake", "apple", "banana", "candy", "coffee", "tea", "cookie", "bread", "egg", "cheese", "sushi", "soup", "taco", "pie", "donut", "chocolate", "sandwich", "noodle", "pancake", "cherry", "lemon", "strawberry", "potato", "carrot", "pasta", "bacon"]};
-let HU={},TOK=null,FL=null;
-const isNew=t=>/^[wlx]:/.test(t)||t.includes('@');
-const toks=()=>{if(!TOK){TOK=new Array(G.length);FL=new Array(G.length);for(let i=0;i<G.length;i++){const ts=G[i][0].toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);TOK[i]=ts;const f=ts.length?ts[0][0]:'';FL[i]=ts[0]==='the'&&ts.length>1?f+ts[1][0]:f}}return TOK};
-const hasW=(ts,w)=>ts.includes(w)||ts.includes(w+'s')||ts.includes(w+'es');
-function calc(t){const ts=toks(),o=[];
- if(t.startsWith('w:')){const w=t.slice(2);for(let i=0;i<ts.length;i++)if(hasW(ts[i],w))o.push(i)}
- else if(t.startsWith('l:')){const l=t.slice(2);for(let i=0;i<ts.length;i++)if(FL[i].includes(l))o.push(i)}
- else if(t.includes('@')){const[a,l]=t.split('@');for(const i of T[a]||[])if(FL[i].includes(l))o.push(i)}
- else{const x=t.slice(2),sq=new Set(['2','3','4','5','ii','iii','iv']);
-  for(let i=0;i<ts.length;i++){const q=ts[i];if(x==='num'?/\d/.test(G[i][0]):x==='seq'?q.some(w=>sq.has(w)):x==='one'?q.length===1:XL[x].some(w=>hasW(q,w)))o.push(i)}}
- return o}
-function need(t){if(!T[t])T[t]=calc(t);if(!TS[t])TS[t]=new Set(T[t]);return T[t]}
-const isEN=()=>!TPL[lang];
+// Prompts in plain words: h in games.json has the English and Turkish sentence for every game-type prompt; the special
+// ones are "pub:Name" (company), "q:old/love/hate/mixed" and "w:fire" (letters anywhere in the title, so Firefighters counts).
+const SPT={"pub":{"en":"Name a game from {x}","tr":"Yayıncısı {x} olan bir oyun söyle","fr":"Cite un jeu édité par {x}","es":"Di un juego de {x}","de":"Nenne ein Spiel von {x}","pt":"Diga um jogo da {x}","it":"Nomina un gioco di {x}","pl":"Podaj grę wydaną przez {x}","ru":"Назови игру от {x}","ja":"{x}のゲームを挙げよ","zh":"说出一款 {x} 发行的游戏","ko":"{x}의 게임을 말해 보세요"},"old":{"en":"Name a game that is older than 2010","tr":"2010'dan eski bir oyun söyle","fr":"Cite un jeu sorti avant 2010","es":"Di un juego anterior a 2010","de":"Nenne ein Spiel, das älter als 2010 ist","pt":"Diga um jogo anterior a 2010","it":"Nomina un gioco uscito prima del 2010","pl":"Podaj grę starszą niż z 2010 roku","ru":"Назови игру, вышедшую до 2010 года","ja":"2010年より前のゲームを挙げよ","zh":"说出一款 2010 年以前的游戏","ko":"2010년 이전에 나온 게임을 말해 보세요"},"love":{"en":"Name a game almost everybody loves (95%+ good reviews)","tr":"Neredeyse herkesin sevdiği bir oyun söyle (%95+ olumlu)","fr":"Cite un jeu que presque tout le monde adore (95 %+ d’avis positifs)","es":"Di un juego que le encanta a casi todos (95 %+ positivas)","de":"Nenne ein Spiel, das fast alle lieben (95 %+ positiv)","pt":"Diga um jogo que quase todos amam (95%+ positivas)","it":"Nomina un gioco che quasi tutti amano (95%+ positive)","pl":"Podaj grę, którą prawie wszyscy kochają (95%+ pozytywnych)","ru":"Назови игру, которую любят почти все (95%+ положительных)","ja":"ほぼ全員が好きなゲームを挙げよ（好評95%以上）","zh":"说出一款几乎人人喜爱的游戏（好评 95% 以上）","ko":"거의 모두가 좋아하는 게임을 말해 보세요 (긍정 95% 이상)"},"hate":{"en":"Name a game with mostly bad reviews","tr":"Yorumlarının çoğu kötü olan bir oyun söyle","fr":"Cite un jeu avec surtout de mauvais avis","es":"Di un juego con mayoría de malas reseñas","de":"Nenne ein Spiel mit überwiegend schlechten Bewertungen","pt":"Diga um jogo com maioria de análises ruins","it":"Nomina un gioco con recensioni perlopiù negative","pl":"Podaj grę z głównie złymi recenzjami","ru":"Назови игру, у которой в основном плохие отзывы","ja":"不評のほうが多いゲームを挙げよ","zh":"说出一款差评居多的游戏","ko":"나쁜 평가가 더 많은 게임을 말해 보세요"},"mixed":{"en":"Name a game that players argue about (mixed reviews)","tr":"Oyuncuların ikiye bölündüğü bir oyun söyle (karışık yorumlar)","fr":"Cite un jeu qui divise les joueurs (avis partagés)","es":"Di un juego que divide a los jugadores (reseñas mixtas)","de":"Nenne ein Spiel, über das Spieler streiten (gemischte Bewertungen)","pt":"Diga um jogo que divide os jogadores (análises neutras)","it":"Nomina un gioco che divide i giocatori (recensioni miste)","pl":"Podaj grę, która dzieli graczy (mieszane recenzje)","ru":"Назови игру, о которой спорят (смешанные отзывы)","ja":"賛否両論のゲームを挙げよ","zh":"说出一款褒贬不一的游戏","ko":"평가가 엇갈리는 게임을 말해 보세요 (복합적)"},"w":{"en":"Name a game with “{x}” somewhere in its title","tr":"Adının içinde “{x}” geçen bir oyun söyle","fr":"Cite un jeu avec « {x} » dans le titre","es":"Di un juego con «{x}» en el título","de":"Nenne ein Spiel mit „{x}“ im Titel","pt":"Diga um jogo com “{x}” no título","it":"Nomina un gioco con “{x}” nel titolo","pl":"Podaj grę ze słowem „{x}” w tytule","ru":"Назови игру со словом «{x}» в названии","ja":"タイトルに「{x}」が入るゲームを挙げよ","zh":"说出一款标题里有“{x}”的游戏","ko":"제목에 ‘{x}’가 들어간 게임을 말해 보세요"}};
+let HU={},TL={},ADULT=new Set();
+const isNew=t=>/^(w|pub|q):/.test(t);
+function need(t){if(!T[t]){const w=t.slice(2),o=[];if(t.startsWith('w:'))for(let i=0;i<G.length;i++)if(G[i][0].toLowerCase().includes(w))o.push(i);T[t]=o}if(!TS[t])TS[t]=new Set(T[t]);return T[t]}
+const isEN=()=>!TPL[lang]||lang==='en';
 function phrase(t){const h=HU[t];if(h&&isEN())return h[0];if(h&&lang==='tr')return h[1];return null}
-function prmNew(t){const en=isEN(),lk=en?'en':lang,U=s=>s.toUpperCase();
- if(t.startsWith('w:')){const w=t.slice(2);return WT[lk].replace('{w}',w[0].toUpperCase()+w.slice(1))}
- if(t.startsWith('l:'))return LT[lk].replace('{l}',U(t.slice(2)));
- if(t.startsWith('x:'))return XT[t.slice(2)][lk];
- const[a,l]=t.split('@'),base=L.cats[a]||phrase(a)||(TPL[lang]||TPL.en)[0].replace('{a}',tagName(a));
- if(en)return base+' that starts with '+U(l);
- if(lang==='tr')return base+' ('+U(l)+' harfiyle başlayan)';
- return base+TLS[lk].replace('{l}',U(l))}
-// Tiers by rank inside the prompt (Bilgehan, Dec 24): the 10 most popular are Ordinary Rocks; Ordinary Gem = slightly rare;
-// Rare Gem = a bit niche; Hidden Gem = the games almost nobody knows. One In A Gemillion = 2 hand-set niche picks per prompt
-// (from the Rare Gem band, real games with 200+ reviews), never the rarest. Player picks (CROWD) nudge the middle tiers a little.
-const RK={},GEM={};
-function ranks(t){if(RK[t])return RK[t];const ids=need(t).slice().sort((a,b)=>G[b][6]-G[a][6]||G[b][1]-G[a][1]);const m=new Map();ids.forEach((i,r)=>m.set(i,r));
- const N=ids.length,b1=Math.min(10,Math.max(3,Math.floor(N*.2))),b2=Math.round(Math.min(Math.max(30,N*.03),N*.4)),b3=Math.round(Math.min(Math.max(60,N*.15),N*.7));
- let pk=[];if(HG[t])pk=ids.filter(i=>HG[t].includes(G[i][3])&&m.get(i)>=b1);
- if(!pk.length){let band=ids.slice(b2,b3).filter(i=>G[i][1]>=200);if(band.length<2)band=ids.slice(b1,b3).filter(i=>G[i][1]>=20).sort((a,b)=>G[b][1]-G[a][1]).slice(0,8);
-  if(band.length)pk.push(band[Math.floor(band.length*.25)]);if(band.length>3)pk.push(band[Math.floor(band.length*.5)])}
- GEM[t]=new Set(pk);return RK[t]={m,N,b1,b2,b3}}
+function prmNew(t){const lk=isEN()?'en':lang,j=t.indexOf(':'),k=t.slice(0,j),x=t.slice(j+1);
+ if(k==='q')return SPT[x][lk];
+ return SPT[k][lk].replace('{x}',k==='w'?x[0].toUpperCase()+x.slice(1):x)}
+// Tiers are fixed lists per prompt (Bilgehan, Dec 25): the 12 most common answers are Ordinary Rocks, then 20 Ordinary Gems,
+// 40 Rare Gems, 2 hand-picked One In A Gemillion games (niche, 500+ reviews), and everything else is a Hidden Gem.
+// Player picks (CROWD) only move games between the three middle tiers, and the tier sizes stay the same.
+const RK={};
+function ranks(t){const c=CROWD[t],v=c&&c._t>=20?c._t:0;if(RK[t]&&RK[t].v===v)return RK[t].m;
+ const[a,u0,r0,g]=TL[t]||[[],[],[],[]],m=new Map();let u=u0.slice(),r=r0.slice();
+ if(v){const ap=new Map();for(const i of need(t))if(c[G[i][3]])ap.set(i,c[G[i][3]]/v);
+  const sh=i=>ap.get(i)||0,fix=new Set([...a,...g]);
+  // least-picked game leaves the tier when a popular one (5%+ of all answers) moves up
+  const swap=(from,to)=>{for(const i of from){let k=-1;for(let q=to.length-1;q>=0;q--)if(sh(to[q])<.02){k=q;break}if(k<0)break;const o=to[k];to.splice(k,1);to.unshift(i);const f=r.indexOf(i);if(to===u&&f>=0)r[f]=o}};
+  swap(r.filter(i=>sh(i)>=.05),u);
+  const inn=new Set([...u,...r]);swap([...ap.keys()].filter(i=>sh(i)>=.05&&!fix.has(i)&&!inn.has(i)),r)}
+ a.forEach(i=>m.set(i,0));u.forEach(i=>m.set(i,1));r.forEach(i=>m.set(i,2));g.forEach(i=>m.set(i,4));RK[t]={v,m};return m}
 let CROWD={};
-// Hand-picked One In A Gemillion games for the 25 main prompts (Steam app ids): loved by fans, unknown to most players.
-const HG={"Metroidvania":[1669420,1231880],"Open World":[757310,986130],"Souls-like":[356650,1343240],"Horror":[1846170,1179080],"Survival":[1017180,2080690],"Puzzle":[1260520,201420],"Racing":[550320,1184480],"City Builder":[1046030,1073910],"Sandbox":[233860,346010],"Space":[1161580,445220],"Farming Sim":[593150,1245560],"Card Game":[2179850,1811990],"FPS":[519860,562860],"Zombies":[416680,250400],"Roguelike":[333640,722730],"Roguelite":[1253920,2071280],"Platformer":[2365810,1955230],"Stealth":[206190,280160],"Cyberpunk":[464060,1578650],"Post-apocalyptic":[552620,921800],"Turn-Based Strategy":[365360,597180],"Medieval":[290080,242920],"Pirates":[3920,326410],"Dinosaurs":[864700,587450],"Free":[248570,223710]};
-function tierAt(i,t){const R=ranks(t),r=R.m.get(i);if(r===undefined)return 0;if(GEM[t].has(i))return 4;if(r<R.b1)return 0;
- let e=r;const c=CROWD[t];if(c&&c._t>=20){const sh=(c[G[i][3]]||0)/c._t;if(sh>=.05)e=Math.max(R.b1,r*.5);else if(!c[G[i][3]]&&c._t>=50)e=r*1.25}
- return e<R.b2?1:e<R.b3?2:3}
+const tierAt=(i,t)=>ranks(t).get(i)??3;
 // Shared pick counts (Cloudflare Worker + D1): only prompt, game id and a count are stored.
 const PICKS='https://gemillion-picks.bilgehane.workers.dev';
 function loadCrowd(cats){try{fetch(PICKS+'/c?p='+encodeURIComponent(cats.map(c=>c[0]).join('|'))).then(r=>r.ok?r.json():{}).then(j=>{if(j&&typeof j==='object')Object.assign(CROWD,j)}).catch(()=>{})}catch(e){}}
@@ -313,7 +301,7 @@ function build(){
  // pair prompts ("Horror + Co-op"): games that have both tags
  for(const t of PR||[])if(t.includes(' + ')&&!T[t]){const[a,b]=t.split(' + ');if(T[a]&&T[b]){const sb=new Set(T[b]);T[t]=T[a].filter(i=>sb.has(i))}}
  for(const[t,ids]of Object.entries(T)){TS[t]=new Set(ids);let mx=-1e9,mn=1e9;for(const i of ids){const r=G[i][6];if(r>mx)mx=r;if(r<mn)mn=r}MAXR[t]=mx;MINR[t]=mn}
- CATS=(PR||TAGS).filter(t=>t.includes('@')?T[t.split('@')[0]]:isNew(t)||T[t]&&T[t].length>=20).map(t=>[t]);
+ CATS=(PR||TAGS).filter(t=>TL[t]).map(t=>[t]);
  startIndex();
 }
 function lev(a,b,max){// edit distance where swapping two neighbouring letters counts as one typo
@@ -343,7 +331,7 @@ function find(text,tag){
  return{kind:best.ok?'ok':'wrongtag',i:best.i,fixed:1};
 }
 // Rarity mixes three signals, like views on a video: Steam reviews (40%), estimated owners (40%) and players right now (20%).
-// games.json holds that mix per game (field 6); within a category the most popular game scores 5 and the least popular 100.
+// The builder turns that mix into the tier lists in games.json (m).
 const pts=(i,t)=>TIERS[tierAt(i,t)].p;
 // Krillion-style tiers: the rarity score picks a tier, and the tier sets the points.
 const TIERS=[{k:'plankton',p:10,c:'#9a93a6',e:'🪨'},{k:'schooler',p:30,c:'#5fb8ff',e:'🔹'},{k:'rare',p:60,c:'#3ee08f',e:'💠'},{k:'deepcut',p:85,c:'#d08cff',e:'💎'},{k:'oneIn',p:100,c:'#ffd35c',e:'🌟'}];
@@ -353,7 +341,7 @@ const zoneOf=d=>{let z=0;ZM.forEach((m,i)=>{if(d>=m)z=i});return L.zones[z]};
 // Prompts beyond the hand-written 25 use Steam's own tag names in each language.
 const TPL={en:['Name a game tagged “{a}”','Name a game tagged “{a}” + “{b}”'],tr:['“{a}” etiketli bir oyun yaz','“{a}” ve “{b}” etiketli bir oyun yaz'],fr:['Cite un jeu « {a} »','Cite un jeu « {a} » + « {b} »'],es:['Di un juego de «{a}»','Di un juego de «{a}» + «{b}»'],de:['Nenne ein Spiel mit „{a}“','Nenne ein Spiel mit „{a}“ + „{b}“'],pt:['Diga um jogo de “{a}”','Diga um jogo de “{a}” + “{b}”'],it:['Nomina un gioco “{a}”','Nomina un gioco “{a}” + “{b}”'],pl:['Podaj grę z tagiem „{a}”','Podaj grę z tagami „{a}” + „{b}”'],ru:['Назови игру с меткой «{a}»','Назови игру с метками «{a}» + «{b}»'],ja:['「{a}」のゲームを挙げよ','「{a}」+「{b}」のゲームを挙げよ'],zh:['说出一款“{a}”游戏','说出一款“{a}”+“{b}”游戏'],ko:['‘{a}’ 게임을 말해 보세요','‘{a}’ + ‘{b}’ 게임을 말해 보세요']};
 const tagName=x=>(TN[x]&&TN[x][lang])||x;
-const prm=t=>{if(L.cats[t])return L.cats[t];if(isNew(t))return prmNew(t);const ph=phrase(t);if(ph)return ph;const tp=TPL[lang]||TPL.en,ps=t.split(' + ');return ps.length>1?tp[1].replace('{a}',tagName(ps[0])).replace('{b}',tagName(ps[1])):tp[0].replace('{a}',tagName(t))};
+const prm=t=>{if(isNew(t))return prmNew(t);const ph=phrase(t);if(ph)return ph;if(L.cats[t])return L.cats[t];const tp=TPL[lang]||TPL.en,ps=t.split(' + ');return ps.length>1?tp[1].replace('{a}',tagName(ps[0])).replace('{b}',tagName(ps[1])):tp[0].replace('{a}',tagName(t))};
 const total=()=>S.res.reduce((a,r)=>a+r.p,0);
 
 function diverSVG(){// pixel gamepad mascot in a miner's helmet: 14x13 grid
@@ -366,16 +354,17 @@ function setDepth(sc){const d=sc;$('depth').textContent=dist(d);$('score').textC
  document.documentElement.style.setProperty('--f',f.toFixed(3))}
 function say(t){const b=$('bub');if(!b)return;b.textContent=t;b.hidden=false;clearTimeout(say.h);say.h=setTimeout(()=>b.hidden=true,2600)}
 
+let DV=0;
 function start(){
- const saved=store.get('steaillon-'+today());
+ let saved=store.get('steaillon-'+today());if(saved&&saved.v!==DV)saved=null; // saved with an older game list
  if(saved&&saved.done){S=saved;renderEnd();return}
- const hs=window.claude?.hot?.data?.S;
+ let hs=window.claude?.hot?.data?.S;if(hs&&hs.v!==DV)hs=null;
  S=hs&&hs.day===today()?hs:saved&&saved.day===today()?saved:null;
  drawGauge();
  if(S){if(S.stage==='end')renderEnd();else if(S.stage==='reveal')renderReveal();else renderQ();return}
  renderIntro();
 }
-function newRun(mode){S={mode,day:today(),cats:mode==='daily'?dailyCats(dayNo()):practiceCats(),i:0,res:[],stage:'q'};loadCrowd(S.cats);setDepth(0);renderQ()}
+function newRun(mode){S={v:DV,mode,day:today(),cats:mode==='daily'?dailyCats(dayNo()):practiceCats(),i:0,res:[],stage:'q'};loadCrowd(S.cats);setDepth(0);renderQ()}
 function save(){if(S.mode==='daily')store.set('steaillon-'+today(),S)}
 window.claude?.hot?.snapshot?.(()=>({S}));
 
@@ -423,7 +412,7 @@ function answer(text,timeUp){
  if(f.kind==='ok'){p=TIERS[tierOf(pts(f.i,t))].p;if(S.mode==='daily'&&!S.replay)sendPick(t,f.i)}
  S.res.push({t,text:(text||'').slice(0,80),kind:f.kind,i:f.i,name:f.name,fixed:f.fixed,p});save();renderReveal();setDepth(total());
 }
-function examples(t){const ids=need(t).slice().sort((a,b)=>G[a][6]-G[b][6]);const top=ids[ids.length-1];const deep=ids.filter(i=>G[i][1]>=20).slice(0,25);const r=rng(t+today());const ex=[];while(ex.length<3&&deep.length){ex.push(deep.splice(Math.floor(r()*deep.length),1)[0])}return{top,ex}}
+function examples(t){const top=(TL[t]||[[0]])[0][0];const deep=need(t).filter(i=>tierAt(i,t)===3&&G[i][1]>=20&&G[i][1]<=2000&&!ADULT.has(i));const r=rng(t+today()),ex=[];while(ex.length<3&&deep.length)ex.push(deep.splice(Math.floor(r()*deep.length),1)[0]);return{top,ex}}
 function renderReveal(){
  const r=S.res[S.i],[t]=S.cats[S.i],q=prm(t),{top,ex}=examples(t);
  let head;const fx='';
@@ -439,7 +428,7 @@ function renderReveal(){
  const b=$('nx');b.focus();b.onclick=()=>{S.i++;if(S.i<LEN)renderQ();else{S.done=true;S.stage='end';save();renderEnd()}};
 }
 // Like Krillion's answer reveal: for a prompt, show well-known examples from every tier, One In A Gemillion first.
-function tierExamples(t){const by=[[],[],[],[],[]];for(const i of need(t))by[tierOf(pts(i,t))].push(i);
+function tierExamples(t){const by=[[],[],[],[],[]];for(const i of need(t))if(!ADULT.has(i))by[tierAt(i,t)].push(i);
  return`<div class="exh">${esc(tx('exTitle'))}</div>`+[4,3,2,1,0].filter(k=>by[k].length).map(k=>{const top=by[k].sort((x,y)=>G[y][1]-G[x][1]).slice(0,3);
   return`<div class="exr" style="--c:${TIERS[k].c}"><b>${TIERS[k].e} ${esc(tx(TIERS[k].k))} · +${TIERS[k].p}</b>${top.map(i=>`<span>${esc(G[i][0])}</span>`).join('')}</div>`}).join('')}
 function renderEnd(){
@@ -475,7 +464,7 @@ dlg.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
 $('langs').onchange=e=>{const pause=wasPaused;setLang(e.target.value);if(pause&&S&&S.stage==='q'){clearInterval(timer);wasPaused=true}};
 chrome();$('view').innerHTML=`<p>${esc(tx('loading'))}</p>`;
 {const sea=$('sea'),GC=['#b58cff','#3ee08f','#5fb8ff','#ff5c8a','#ffd35c'];sea.innerHTML=Array.from({length:26},(_,i)=>`<i class="bubble" style="left:${(i*53+7)%100}%;top:${12+(i*37)%86}%;--g:${GC[i%5]};animation-duration:${3+(i*7)%6}s;animation-delay:-${(i*3)%7}s"></i>`).join('')}
-const go=()=>fetch('games.json').then(r=>r.json()).then(d=>{G=d.g;if(d.d){T={};for(const[k,v]of Object.entries(d.d)){let a=0;T[k]=v.map(x=>a+=x)}}else T=d.t;PR=d.p||null;TN=d.n||{};HU=d.h||{};build();start()}).catch(()=>{$('view').innerHTML=`<p>${esc(tx('loadErr'))}</p>`});
+const go=()=>fetch('games.json').then(r=>r.json()).then(d=>{G=d.g;if(d.d){T={};for(const[k,v]of Object.entries(d.d)){let a=0;T[k]=v.map(x=>a+=x)}}else T=d.t;PR=d.p||null;TN=d.n||{};HU=d.h||{};TL=d.m||{};DV=d.v||0;{let a=0;ADULT=new Set((d.x||[]).map(x=>a+=x))}build();start()}).catch(()=>{$('view').innerHTML=`<p>${esc(tx('loadErr'))}</p>`});
 go();
 }
 </script>

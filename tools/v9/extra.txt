@@ -1,0 +1,27 @@
+1057090 Metroidvania
+1030300 Metroidvania
+332200 Metroidvania
+2751000 Metroidvania
+214770 Metroidvania
+949230 City Builder
+916440 City Builder
+1062090 City Builder
+1044720 City Builder
+1092790 Card Game
+2141910 Card Game
+1997040 Card Game
+268500 Turn-Based Strategy
+1363080 Medieval
+2144740 Cyberpunk
+979690 Cyberpunk
+234650 Cyberpunk
+464060 Cyberpunk
+1401590 Farming Sim
+1085660 FPS
+2357570 FPS
+570 Free
+2225070 Racing
+2488620 Racing
+1293830 Racing
+57300 Horror
+319510 Horror
