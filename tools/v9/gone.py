@@ -2,7 +2,7 @@
 import json,os,re
 P='/tmp/build/pages/'
 SOFT={'Utilities','Software','Design & Illustration','Animation & Modeling','Video Production','Audio Production','Game Development','Photo Editing','Software Training','Web Publishing','Benchmark','Documentary','Hentai','Movie','Accounting'}
-BAD=re.compile(r'\b(demo|playtest|soundtrack|dedicated server|sdk|prologue|beta|test|teaser|artbook|benchmark|editor(?!.s)|trailer|steamvr|wallpaper|server|toolkit|overlay|driver|launcher|rpg maker|gamemaker|season \d|episode [2-9]|dlc|pack|upgrade)\b|easy™ esports|esea|facerig|godot|borderless gaming|cpucores|soundpad|3dmark',re.I)
+BAD=re.compile(r'\b(demo|playtest|soundtrack|dedicated server|sdk|prologue|beta|test|teaser|artbook|benchmark|editor(?!.s)|trailer(?! park)|steamvr|wallpaper|server|toolkit|overlay|driver (booster|fusion|for)|driver4vr|launcher|rpg maker|gamemaker|season \d|episode [2-9]|dlc|pack|upgrade)\b|easy™ esports|esea|facerig|godot|borderless gaming|cpucores|soundpad|3dmark',re.I)
 FREEN=re.compile(r'rocket league|fall guys|rec room|z1 battle|multiversus|realm royale|robocraft|dirty bomb|warface|ring of elysium|deceit$|rogue company|supervive|gundam evolution|krunker|spellbreak|bloodhunt|spectre divide|the cycle: f|heroes & gen|evolve stage|crucible|radical heights|islands of nyne|magic duels|tribes: ascend|marvel heroes|rocket arena|bless online|tera|elder scrolls.*legends|just survive|battleborn$|knockout city|call of duty.*warzone',re.I)
 CAT={9:'Co-op',38:'Co-op',39:'Co-op',48:'Co-op',24:'Split Screen',37:'Local Multiplayer',49:'PvP',36:'PvP',47:'PvP',20:'Massively Multiplayer',1:'Multiplayer',53:'VR',54:'VR',31:'VR'}
 def load(a):
@@ -21,7 +21,7 @@ def rows(R):
             if d and d.get('rev'): known.setdefault((norm(d['name']) or [''])[0],[]).append((d['rev'],norm(d['name'])))
     seen=set();out=[]
     ids=sorted({int(x) for x in open('/tmp/build/ids3.txt').read().split()}-set(R))
-    ids+=[a for a in FORCE if a not in R];L=[d for d in map(load,ids) if d and ((d.get('rev') or 0)>=50 or d['a'] in FORCE)]
+    ids+=[a for a in FORCE if a not in R];L=[d for d in map(load,ids) if d and ((d.get('rev') or 0)>=20 or d['a'] in FORCE)]
     for d in sorted(L,key=lambda d:-d['rev']):
         w=norm(d['name']);t=[x for x,_ in d['tags']]
         if not w or d['a'] not in FORCE and (BAD.search(d['name']) or SOFT&set(t[:6])): continue
@@ -42,23 +42,25 @@ HAND={42640:('Blur',3400,'Racing,Action,Combat Racing,Vehicular Combat,Multiplay
 219600:('NBA 2K13',700,'Sports,Basketball,Simulation,Multiplayer'),255480:('NBA 2K14',1500,'Sports,Basketball,Simulation,Multiplayer'),282350:('NBA 2K15',2300,'Sports,Basketball,Simulation,Multiplayer'),201020:('NBA 2K12',300,'Sports,Basketball,Simulation,Multiplayer'),65950:('NBA 2K11',250,'Sports,Basketball,Simulation,Multiplayer'),40920:('NBA 2K10',150,'Sports,Basketball,Simulation,Multiplayer'),
 1301210:('Knockout City',9000,'Free to Play,Sports,Action,Multiplayer,PvP,Team-Based,Third Person,Competitive,Co-op,Funny,Party Game'),
 2165690:('NFL Pro Era',500,'Sports,VR,Football (American),Simulation'),263440:('The Stomping Land',3500,'Dinosaurs,Survival,Multiplayer,Open World,Early Access,Action,Crafting,Hunting,PvP')}
+HAND2={}
 def norm2(s): return norm(re.sub(r"(?i)^(tom clancys|tom clancy's|sid meier's)\s+",'',s))
 def spy_rows(R,G):
     S=json.load(open('/tmp/build/spyd.json'));out=[];have={' '.join(norm(g['name'])) for a,g in R.items() if g['rev']>=10}|{' '.join(norm(d['name'])) for d in G}
     ref={int(a):(x['name'],(x['positive'] or 0)+(x['negative'] or 0),list(x['tags'] or {}),x['positive'] or 0) for a,x in S.items() if x.get('name')}
-    for a,(n,r,t) in HAND.items():
+    for a,(n,r,t) in {**HAND,**HAND2}.items():
         if a not in ref or ref[a][1]<50 or len(ref[a][2])<5: ref[a]=(n,r,t.split(','),int(r*.8))
         else: ref[a]=(n,)+ref[a][1:]
     for a,(n,r,t,p) in sorted(ref.items(),key=lambda x:-x[1][1]):
         k=' '.join(norm(n))
-        if a in R or r<50 or not t or k in have or BAD.search(n) or SOFT&set(t[:6]) or 'remove this' in n or a==389300: continue
-        have.add(k);out.append(dict(a=a,name=n,rev=int(r*1.35) if a not in HAND else r,tags=[(x,0) for x in t],cats=[],date='',pos=str(p),tot=str(r)))
+        if a in R or r<20 or not t or k in have or BAD.search(n) or SOFT&set(t[:6]) or 'remove this' in n or a==389300: continue
+        have.add(k);out.append(dict(a=a,name=n,rev=int(r*1.35) if a not in HAND and a not in HAND2 else r,tags=[(x,0) for x in t],cats=[],date='',pos=str(p),tot=str(r)))
     return out
 NOTFREE=re.compile(r'nba 2k|^f1|fifa|football manager|e?football pes|wwe 2k|madden|friday the 13th: the game|battlefield|call of duty|the culling|half-life 2: lost|dead or alive 6',re.I)
 import sys
 sys.path.insert(0,'/tmp/build/v9')
 EDW=set("definitive complete edition editions remastered enhanced deluxe goty game of the year classic retired hd director directors cut remake ultimate ultra special legacy evolved collection premium gold remaster steam digital anniversary spacer spacers s choice prepare to die light echoes elusive age 2007 2009 2010 2011 1999 old ver version original featuring pga tour maximum relaunched redux".split())
 def twin(d,names):
+    if d['a'] in HAND2: return False   # written by hand after checking the library
     b=' '.join(w for w in norm(d['name']) if w not in EDW) or ' '.join(norm(d['name']))
     return b in names
 def twins(R): return {' '.join(w for w in norm(g['name']) if w not in EDW):a for a,g in sorted(R.items(),key=lambda x:x[1]['rev']) if g['rev']>=500}

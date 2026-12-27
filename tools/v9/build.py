@@ -36,7 +36,7 @@ for f in sorted(glob.glob(B+'steam5/*.json')):
 # games no longer sold (gone.py)
 import gone
 GONE={};TW=gone.twins(R);TWIN=[]
-GR=gone.rows(R)
+import gone2;gone.HAND2=gone2.hand(set(TG)|set(EN.values()));GR=gone.rows(R)
 for d in GR+gone.spy_rows(R,GR):
     if gone.twin(d,TW): TWIN.append(d['name']);continue
     a=d['a'];tg=[t for t,_ in d['tags']];GONE[a]=d
@@ -50,6 +50,7 @@ for a,g in R.items():
     for t in g['top']:
         if t in EN: TG[EN[t]].add(a)
 BADNAME=re.compile(r'\b(demo|playtest|soundtrack|dedicated server|sdk|prologue)\b',re.I)
+OKONE={771690,489080}|{a for a,g in R.items() if g['name'].lower().strip('®™ ') in ('hoplite','battleship','othello','vietcong','gamecraft','nyheim','endciv','rummikub','jaipur','onitama')}
 def keep(a,g):
     n=g['name'];rv=g['rev']
     if not re.search('[A-Za-z0-9]',n): return False
@@ -59,6 +60,7 @@ def keep(a,g):
         d=rel(g['rel'])
         if not d or d>TODAY: return False
     w=re.sub(r'^the ','',re.sub(r'[^a-z0-9]+',' ',n.lower()).strip())
+    if a in gone.FORCE or a in gone.HAND2 or a in OKONE: return True
     if ' ' not in w and (rv<10 or len(w)<=7 and rv<100): return False
     return True
 G=[];ix={}

@@ -30,6 +30,7 @@ def find(n,p):
 # how strongly players tagged it on Steam (0-1, votes against the game's top tag): joke tags with a few votes don't make a rock or a gem
 TAGV={int(a):x for a,x in json.load(open(B+'tagv.json')).items()}
 def weak(i,p,lim):
+    if 91000000<=G[i]<92000000: return True   # written by hand: accepted, never a rock or a gem
     v=TAGV.get(G[i])
     return bool(v) and any(':' not in t[:4] and t not in('Free','Co-op') and i not in KN.get(t,()) and v.get(t,0)<lim for t in p.split(' + '))
 used=collections.Counter();OUT={}
