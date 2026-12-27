@@ -3,6 +3,9 @@ import json,glob,math,re,os,sys,collections,datetime
 sys.path.insert(0,'/tmp/build/v9');sys.path.insert(0,'/tmp/build/human')
 from prompts import TAGS,COMBO,ORIG
 from extra import IMPLY,S as SER
+from extra2 import S2
+SER=SER+'\n'+S2
+from lenient import RULE,SOFTD
 B='/tmp/build/'
 EN={t['tagid']:t['name'].strip() for t in json.load(open(B+'tags/english.json'))};ID={v:k for k,v in EN.items()}
 TODAY=datetime.date(2026,12,25)
@@ -26,6 +29,23 @@ for f in sorted(glob.glob(B+'steam4/*.json')):
         merge(row)
         if b.startswith('tag_'): TG[EN[int(b[4:])]].add(row[0])
         elif b.startswith('pub_'): PUB[b[4:]].add(row[0])
+S5={}   # Steam's own category filters: the truth for free / co-op / versus / VR (crawl5.py)
+for f in sorted(glob.glob(B+'steam5/*.json')):
+    rows=json.load(open(f));S5[os.path.basename(f)[:-5]]={r[0] for r in rows}
+    for row in rows: merge(row)
+# games no longer sold (gone.py)
+import gone
+GONE={};TW=gone.twins(R);TWIN=[]
+GR=gone.rows(R)
+for d in GR+gone.spy_rows(R,GR):
+    if gone.twin(d,TW): TWIN.append(d['name']);continue
+    a=d['a'];tg=[t for t,_ in d['tags']];GONE[a]=d
+    R[a]=dict(name=d['name'],top=[ID[t] for t in tg if t in ID][:7],rev=d['rev'],rel=d['date'] or '',price=0 if ('Free to Play' in tg[:8] or gone.FREEN.search(d['name'])) and not gone.NOTFREE.search(d['name']) else 1,pct=-1 if not d.get('pos') else round(100*int(d['pos'].replace(',',''))/max(1,d['rev'])),op='')
+    if d.get('pos') and d.get('tot'): R[a]['pct']=round(100*int(d['pos'].replace(',',''))/max(1,int(d['tot'].replace(',',''))))
+    for t in tg: TG[t].add(a)
+    for c in d['cats']:
+        if c in gone.CAT: TG[gone.CAT[c]].add(a)
+    if R[a]['price']==0: S5.setdefault('free',set()).add(a)
 for a,g in R.items():
     for t in g['top']:
         if t in EN: TG[EN[t]].add(a)
@@ -52,7 +72,16 @@ T=collections.defaultdict(set)
 for t,s in TG.items():
     for a in s:
         if a in ix: T[t].add(ix[a])
-T['Free']={i for i in T['Free to Play'] if R[G[i]]['price']==0}
+s5=lambda *k:{ix[a] for n in k for a in S5.get(n,()) if a in ix}
+FREE=s5('free')                      # Steam's "Free to Play" price filter, so CS2 and Siege count although they sell an upgrade
+T['Free']=set(FREE)
+T['Co-op']|=s5('coop','onlinecoop','localcoop')
+T['PvP']|=s5('pvp')
+T['Split Screen']|=s5('split')
+T['Local Multiplayer']|=s5('localmp','localcoop','split')
+T['VR']|=s5('vr','vrs')
+T['Massively Multiplayer']|=s5('mmo')
+T['Multiplayer']|=s5('multi')
 for l in open(B+'extra.txt'):
     p=l.split(None,1)
     if len(p)==2 and int(p[0]) in ix: T[p[1].strip()].add(ix[int(p[0])])
@@ -68,8 +97,7 @@ for line in SER.split('\n'):
     HITS.append((rx,ts,h))
     for t in ts.split(','):
         t=t.strip()
-        if t=='Free': h2=[i for i in h if R[G[i]]['price']==0]
-        else: h2=h
+        h2=h if t!='Free' else [i for i in h if i in FREE or R[G[i]]['price']==0]
         T[t]|=set(h2);KN.setdefault(t,set()).update(h2)
 for _ in range(3):
     for a,bs in IMPLY.items():
@@ -92,6 +120,41 @@ def low(i): return NM[i]
 for t,pre in DENY.items():
     pre=tuple(pre)
     T[t]={i for i in T[t] if not NM[i].startswith(pre)}
+# written-down answers (know*.txt, kno.py)
+import kno
+KRES,KNZ=kno.make(NM,POP);KMISS=set();NOI=[];KIN=collections.defaultdict(set)
+for t,q in kno.load():
+    i,k=KRES(q)
+    if i is None: KMISS.add(q);continue
+    if k in 'sw' and (q in kno.REJ or R[G[i]]['rev']<250): KMISS.add(q);continue
+    KIN[t].add(i)
+SAME=collections.defaultdict(set)
+for i,n in enumerate(KNZ): SAME[n].add(i)
+for t,x in KIN.items():
+    x|={j for i in x for j in SAME[KNZ[i]]};T[t]|=x;KN.setdefault(t,set()).update(x)
+# lenient layer: accepted as an answer, never a common answer or a gem
+LEN=collections.defaultdict(set)
+SNAP={t:set(x) for t,x in T.items()}
+ALLG=set(range(len(G)))
+for t,rs in RULE.items():
+    new=set()
+    for yes,no,rv,pct in rs:
+        c=set.intersection(*[SNAP.get(x,set()) for x in yes]) if yes else set(ALLG)
+        for x in no: c-=SNAP.get(x,set())
+        if rv or pct: c={i for i in c if R[G[i]]['rev']>=rv and R[G[i]]['pct']>=pct}
+        new|=c
+    LEN[t]|=new-SNAP.get(t,set())
+for t,pre in DENY.items():
+    pre=tuple(pre);LEN[t]={i for i in LEN[t] if not NM[i].startswith(pre)}
+for t,pre in SOFTD.items():
+    c=re.compile('|'.join(re.escape(x) for x in pre));LEN[t]|={i for i in BIG if c.match(NM[i])}-T[t]
+# the store page itself talks about it (desc.py)
+STRICT={'Building','Exploration','Difficult','Hunting','Job Simulator','Mystery','Survival','War','Magic','Management','Space','Sailing','Time'}
+DS=json.load(open(B+'desc.json'));OKT=set(TAGS)|{x for c in COMBO for x in c.split(' + ')}
+for t,x in DS.items():
+    if t in OKT: LEN[t]|={ix[a] for a,n in x if a in ix and n>=(4 if t in STRICT else 2)}-T[t]
+for t,x in LEN.items(): T[t]|=x
+def soft(i,p): return any(i in LEN.get(t,()) for t in p.split(' + '))
 # special prompts
 for k,n in PUBN.items(): T['pub:'+n]={ix[a] for a in PUB[k] if a in ix}
 for n,rx in PUBX.items():
@@ -117,7 +180,7 @@ def isrel(i,p):
 VIBE={'Funny','Cute','Relaxing','Difficult','PvP','Story Rich','Great Soundtrack','Retro','Physics','Fast-Paced','Choices Matter','Multiple Endings','Character Customization','Exploration'}
 def order(p):
     parts=p.split(' + ')
-    def sc(i): return POP[i]-sum(.5 for t in parts if ':' not in t[:4] and not rele(i,t))*(1 if len(parts)==1 else .6)
+    def sc(i): return POP[i]-sum(.5 for t in parts if ':' not in t[:4] and not rele(i,t))*(1 if len(parts)==1 else .6)-(.6 if soft(i,p) else 0)
     return sorted(T[p],key=lambda i:-sc(i))
 def cands(p,o,k=8):
     n=len(o);base=o[72:] if n>400 else o[32:]

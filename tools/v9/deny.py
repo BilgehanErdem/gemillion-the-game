@@ -9,7 +9,7 @@ Sandbox: the witcher; rob run
 Card Game: the witcher 3; red dead; artifact classic; kards - no
 Platformer: doom; brawlhalla; peak; tomb raider; rise of the tomb; shadow of the tomb
 Stealth: pubg; r.e.p.o.; dead by daylight; schedule i
-Cyberpunk: apex legends; probably stolen; metal gear rising; atomic heart
+Cyberpunk: apex legends; probably stolen; atomic heart
 Dinosaurs: apex legends; my singing monsters
 RPG: dota 2; terraria; hollow knight
 Fantasy: brawlhalla; destiny 2
@@ -18,7 +18,6 @@ Psychological Horror: helldivers 2; geometry dash; crab game; people playground;
 Visual Novel: helltaker; umamusume; disco elysium; the wolf among
 Point & Click: runescape; poppy playtime
 Hidden Object: banana; miside; witch it
-Magic: total war
 Action RPG: dota 2; hollow knight; cuphead; cyberpunk 2077 demo
 Walking Simulator: the elder scrolls; new world; the isle; thehunter; z1 battle; the long dark; outlast; soma
 Crafting: team fortress 2; elden ring; dying light 2
@@ -35,12 +34,12 @@ Historical: total war: warhammer; war thunder mobile
 JRPG: monster hunter; south park; code vein; deltarune
 War: ready or not; tom clancy's rainbow six siege
 Detective: the witcher 3; peak; big walk; outer wilds; persona 5
-RTS: dota 2; crusader kings; kenshi; hearts of iron; total war
+RTS: dota 2; crusader kings; kenshi; hearts of iron
 Tower Defense: dota 2; 7 days to die; total war; minion masters; dota underlords
 Driving: half-life 2; rob run; schedule i; crab game
 Cats: battleblock; nine sols; inzoi
 Board Game: risk of rain; keep talking; dota underlords; kards; marvel snap; for the king ii demo
-Demons: total war; phasmophobia
+Demons: phasmophobia
 Automation: dota underlords; victoria 3; schedule i
 Dystopian: rust; r.e.p.o.; unturned; borderlands; satisfactory; left 4 dead; lethal company; dayz; project zomboid; dying light; 7 days to die; kenshi
 Post-apocalyptic: r.e.p.o.
@@ -63,7 +62,7 @@ Steampunk: assassin's creed; the room
 Battle Royale: crab game; hunt: showdown; battlefield v; stumble guys; dark and darker
 Escape Room: escape the backrooms; the escapists; blue prince no
 Time Travel: superliminal; loop hero; last epoch; dishonored 2 no
-Vampires: terraria; total war; baldur's gate 3
+Vampires: terraria; baldur's gate 3
 Animals: rust; elden ring; stardew valley no; no man's sky; rimworld; hogwarts; the witcher 3; black myth; red dead redemption 2
 Robots: rust; left 4 dead
 Ninja: shadow warrior no; totally accurate; mortal kombat nope
@@ -101,13 +100,12 @@ Creature Collector: ark: ; webfishing; spirit city; creature kitchen; silly ling
 Job Simulator: planet coaster; ready or not
 God Game: planet coaster; hades; hades ii; mountain no; ages of conflict; smite
 Hero Shooter: battlefield; call of duty; titanfall
-Co-op: dota 2; counter-strike 2; apex legends; pubg
 Hand-drawn: shakes and; meccha
 Relaxing: thehunter; big walk
 Mystery: town of salem; big walk
 Family Friendly: brick rigs; banana; inzoi; among us no; totally accurate
 Massively Multiplayer: monster hunter; path of exile; rust no
-Loot: payday; unturned
+Loot: payday
 Retro: ena: ; mouthwashing; sven co-op no
 1980s: pinball; venba; dragon quest; buddy sim no
 Level Editor: contagion; command & conquer no
@@ -138,7 +136,6 @@ Grand Strategy: world of warships; against the storm; manor lords
 Lovecraftian: what remains; dusk; secret world
 Trivia: bidking; star chef; réussir; majotori no; 2025: mosaic
 Medical Sim: weedcraft; accident no; the mortuary no
-Dragons: total war
 Robots: left 4
 Naval: x
 Open World: banana
